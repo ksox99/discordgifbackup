@@ -49,6 +49,8 @@ export interface Settings {
   preferGif: boolean;
   closeAfterCopy: boolean;
   autostart: boolean;
+  /** Look for updates at startup and daily. */
+  autoCheck: boolean;
   libraryDir: string;
   width: number;
   height: number;
@@ -65,6 +67,8 @@ export interface State {
   settings: Settings;
   pinned: boolean;
   version: string;
+  /** A newer version, once one has been found. */
+  update: Update | null;
 }
 
 export interface ImportResult {

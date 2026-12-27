@@ -29,6 +29,10 @@ nav button[aria-selected="true"] { background: var(--tab-on); color: var(--text)
 .tools button { background: none; padding: 4px; color: var(--muted); display: grid; place-items: center; }
 .tools button:hover, .tools button[aria-pressed="true"] { color: var(--text); background: var(--hover); }
 
+.dot { position: relative; }
+.dot::after { content: ""; position: absolute; top: 1px; right: 1px; width: 8px; height: 8px; border-radius: 50%; background: #f23f43; box-shadow: 0 0 0 2px var(--dot-ring, var(--header)); }
+[data-theme^="win7"] { --dot-ring: rgb(255 255 255 / .7); }
+
 .search { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0 10px; background: var(--input); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
 .search:focus-within { border-color: var(--accent); }
 .search input { flex: 1; min-width: 0; height: 32px; border: 0; background: none; outline: 0; color: var(--text); }

@@ -21,7 +21,7 @@ GNOME hides tray icons unless you have the AppIndicator extension. Without it, l
 
 ### Updating
 
-Open Settings and click **Check for updates**. The app only contacts GitHub when you click it. The Windows installer version updates and reopens itself. The AppImage updates its own file, then asks you to quit and reopen it. The portable and `.deb` versions open the download page instead.
+A dot on the Settings icon means there's a new version; open Settings to install it. The app asks GitHub at startup and once a day, which you can turn off with *Tell me about updates*. Nothing installs until you click. The Windows installer version updates and reopens itself. The AppImage updates its own file, then asks you to quit and reopen it. The portable and `.deb` versions open the download page instead.
 
 ## Backing up from Discord
 

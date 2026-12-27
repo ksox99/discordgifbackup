@@ -331,8 +331,8 @@ function fillSettings(): void {
   $<HTMLInputElement>("#s-gif").checked = settings.preferGif;
   $<HTMLInputElement>("#s-close").checked = settings.closeAfterCopy;
   $<HTMLInputElement>("#s-auto").checked = settings.autostart;
+  $<HTMLInputElement>("#s-check").checked = settings.autoCheck;
   showFolder();
-  if (!mustQuit) $("#s-version").textContent = `Version ${version}`;
 }
 
 function showFolder(): void {
@@ -348,33 +348,47 @@ const updateButton = $<HTMLButtonElement>("#update");
 let update: Update | null = null;
 let version = "";
 let mustQuit = false;
+let updateBusy = "";
+
+function showUpdate(): void {
+  updateButton.disabled = !!updateBusy;
+  updateButton.classList.toggle("primary", !!update);
+  updateButton.textContent =
+    updateBusy || (mustQuit ? "Quit to finish"
+      : !update ? "Check for updates"
+      : update.how === "page" ? `Download ${update.version}` : `Update to ${update.version}`);
+  $("#s-version").textContent = mustQuit ? "Updated. Quit, then open the app again." : `Version ${version}`;
+  const gear = $("[data-act=settings]");
+  gear.classList.toggle("dot", !!update);
+  gear.title = mustQuit ? "Quit and reopen to finish updating" : update ? `Settings (version ${update.version} is available)` : "Settings";
+  gear.setAttribute("aria-label", gear.title);
+}
 
 async function runUpdate(): Promise<void> {
   if (mustQuit) return api.quit();
-  updateButton.disabled = true;
+  const before = update;
   try {
-    if (!update) {
-      updateButton.textContent = "Checking…";
+    if (before?.how !== "install") {
+      // Also when only a page was offered: a new release's files can take a few minutes to appear.
+      updateBusy = "Checking…";
+      showUpdate();
       update = await api.checkUpdate();
       if (!update) toast("You have the latest version");
-    } else if (update.how === "page") {
-      await api.installUpdate();
+      else if (before && update.how === "page") await api.installUpdate();
     } else {
-      updateButton.textContent = "Downloading…";
+      updateBusy = "Downloading…";
+      showUpdate();
       mustQuit = await api.installUpdate();
     }
   } finally {
-    updateButton.disabled = false;
-    updateButton.classList.toggle("primary", !!update);
-    updateButton.textContent = mustQuit
-      ? "Quit to finish"
-      : !update ? "Check for updates" : update.how === "page" ? `Download ${update.version}` : `Update to ${update.version}`;
-    $("#s-version").textContent = mustQuit ? "Updated. Quit, then open the app again." : `Version ${version}`;
+    updateBusy = "";
+    showUpdate();
   }
 }
 
 api.onUpdateProgress((percent) => {
-  updateButton.textContent = `Downloading… ${percent}%`;
+  updateBusy = `Downloading… ${percent}%`;
+  showUpdate();
 });
 
 const actions: Record<string, () => void> = {
@@ -483,6 +497,7 @@ bind("#s-key", "klipyKey");
 bind("#s-gif", "preferGif");
 bind("#s-close", "closeAfterCopy");
 bind("#s-auto", "autostart");
+bind("#s-check", "autoCheck");
 for (const [value, label] of Object.entries(THEMES)) $<HTMLSelectElement>("#s-theme").add(new Option(label, value));
 
 // ---------- state ----------
@@ -492,7 +507,8 @@ function apply(s: State): void {
   for (const g of s.gifs ?? s.set ?? []) library.set(g.id, g);
   for (const id of s.removed ?? []) library.delete(id);
   const keyChanged = settings && settings.klipyKey !== s.settings.klipyKey;
-  ({ settings, pending, pinned, version } = s);
+  ({ settings, pending, pinned, version, update } = s);
+  showUpdate();
 
   if (s.gifs || s.set?.length || s.removed?.length) {
     favoriteByLink.clear();

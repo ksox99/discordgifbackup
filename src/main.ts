@@ -53,7 +53,7 @@ const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 
 function loadSettings(): Settings {
   const defaults: Settings = {
-    theme: "discord", klipyKey: "", preferGif: true, closeAfterCopy: true, autostart: false,
+    theme: "discord", klipyKey: "", preferGif: true, closeAfterCopy: true, autostart: false, autoCheck: true,
     libraryDir: path.join(app.getPath("pictures"), "GIF Backup"), width: 380, height: 560,
   };
   try {
@@ -92,7 +92,7 @@ function applyAutostart(on: boolean): void {
 
 // ---------- state ----------
 
-const status = () => ({ pending: library.pending, settings, pinned, version: app.getVersion() });
+const status = () => ({ pending: library.pending, settings, pinned, version: app.getVersion(), update: updateInfo() });
 const fullState = (): State => ({ gifs: library.gifs, ...status() });
 
 let queued: NodeJS.Timeout | undefined;
@@ -239,6 +239,27 @@ const install: Install = process.env.APPIMAGE
 let release: Release | null = null;
 let updating = false;
 
+const updateInfo = () => release && { version: release.version, how: release.file ? ("install" as const) : ("page" as const) };
+
+async function checkUpdate(): Promise<ReturnType<typeof updateInfo>> {
+  const found = await findUpdate(app.getVersion(), install, (url, init) => net.fetch(url, init));
+  if (!updating) release = found;
+  pushState();
+  return updateInfo();
+}
+
+const DAY = 24 * 60 * 60_000;
+let lastCheck = 0;
+
+/** Quiet: being offline is no reason to bother anyone. */
+function autoCheck(): void {
+  if (!settings.autoCheck || updating || Date.now() - lastCheck < DAY) return;
+  lastCheck = Date.now();
+  checkUpdate().catch(() => {
+    lastCheck = Date.now() - DAY + 60 * 60_000; // try again in an hour
+  });
+}
+
 async function installUpdate(): Promise<boolean> {
   if (!release) throw new Error("Check for updates first.");
   if (!release.file) {
@@ -337,15 +358,16 @@ const handlers: { [K in keyof Handlers]: (...args: Parameters<Handlers[K]>) => A
     if (settings.autostart !== before.autostart) applyAutostart(settings.autostart);
     saveSettings();
     pushState();
+    if (settings.autoCheck && !before.autoCheck) {
+      lastCheck = 0;
+      autoCheck();
+    }
   },
   async setPinned(on) {
     pinned = on;
     pushState();
   },
-  async checkUpdate() {
-    release = await findUpdate(app.getVersion(), install, (url, init) => net.fetch(url, init));
-    return release && { version: release.version, how: release.file ? "install" : "page" };
-  },
+  checkUpdate,
   installUpdate,
   async quit() {
     app.quit();
@@ -389,6 +411,9 @@ function start(): void {
     e.sender.startDrag({ file, icon: asset("tray@2x.png") });
     setTimeout(() => busy--, 500);
   });
+
+  setTimeout(autoCheck, 5000); // let the window and downloads get going first
+  setInterval(autoCheck, 10 * 60_000); // short, because timers pause while a computer sleeps
 
   app.on("second-instance", show);
   app.on("before-quit", () => {

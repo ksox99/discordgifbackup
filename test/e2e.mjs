@@ -73,7 +73,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 base = `http://127.0.0.1:${server.address().port}`;
 
 fs.mkdirSync(path.join(root, "data"));
-fs.writeFileSync(path.join(root, "data/settings.json"), JSON.stringify({ libraryDir, closeAfterCopy: false }));
+fs.writeFileSync(path.join(root, "data/settings.json"), JSON.stringify({ libraryDir, closeAfterCopy: false, autoCheck: false }));
 const launch = async () => {
   const app = await _electron.launch({
     executablePath: electronPath,
@@ -207,6 +207,16 @@ async function flow() {
   await page.click("#update");
   await page.waitForSelector("#update:has-text('99.0.0')");
   await page.keyboard.press("Escape");
+  // The automatic check, from scratch: off means no dot, on means a dot.
+  await app.close();
+  ({ app, page } = await launch());
+  assert.equal(await page.locator(".dot").count(), 0);
+  await page.click("[data-act=settings]");
+  await page.check("#s-check");
+  await page.waitForSelector("[data-act=settings].dot");
+  await page.waitForSelector("#update:has-text('99.0.0')");
+  await page.keyboard.press("Escape");
+  await shot(page, "update-dot");
   console.log("ok  finds an update");
 
   // Quitting saves the index.
@@ -243,6 +253,8 @@ async function large() {
   assert.ok(stats.most < 80);
   assert.equal(stats.hits, 1);
   assert.ok(stats.search < 500);
+  await page.waitForSelector(".dot", { timeout: 10_000 });
+  console.log("ok  startup check shows a dot");
 }
 
 /** A real self-update: the AppImage replaces itself; on Windows the installer runs and reopens the app. */
