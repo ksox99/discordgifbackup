@@ -3,6 +3,7 @@ export const MEDIA_TYPES: Record<string, string> = {
   mp4: "video/mp4", webm: "video/webm",
 };
 
+export const DEAD = "Link is dead";
 const MAX_BYTES = 150 * 1024 * 1024;
 
 /** Identify a file by content; servers and URLs lie about extensions. */
@@ -31,8 +32,8 @@ export function tenorAs(raw: string, type: "gif" | "mp4"): string | null {
 }
 
 /** Whether a saved GIF can be swapped for the preferred file type. */
-export function convertible(gif: { file: string | null; src: string }, preferGif: boolean): boolean {
-  return !!gif.file && gif.file.toLowerCase().endsWith(preferGif ? ".mp4" : ".gif") && !!tenorAs(gif.src, "gif");
+export function convertible(gif: { file: string | null; src: string; oneType?: boolean }, preferGif: boolean): boolean {
+  return !!gif.file && !gif.oneType && gif.file.toLowerCase().endsWith(preferGif ? ".mp4" : ".gif") && !!tenorAs(gif.src, "gif");
 }
 
 /** URLs worth trying for a GIF, best first. */
@@ -117,7 +118,7 @@ async function fetchBytes(url: string, fetchFn: Fetch, retryDelay: number): Prom
       await sleep(Math.min(wait || retryDelay * 2 ** attempt, 60_000));
       continue;
     }
-    throw new Error(res.status === 404 || res.status === 403 || res.status === 410 ? "Link is dead" : `Server error ${res.status}`);
+    throw new Error(res.status === 404 || res.status === 403 || res.status === 410 ? DEAD : `Server error ${res.status}`);
   }
 }
 

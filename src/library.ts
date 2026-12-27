@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ImportedGif } from "./discord.ts";
-import { candidates, convertible, download, gifSize, MEDIA_TYPES, nameFromLink, safeFileStem, tenorAs } from "./media.ts";
+import { candidates, convertible, DEAD, download, gifSize, MEDIA_TYPES, nameFromLink, safeFileStem, tenorAs } from "./media.ts";
 import type { Gif, ImportResult, RemoteGif } from "./shared.ts";
 
 const INDEX = "library.json";
@@ -200,14 +200,15 @@ export class Library {
       this.write(next, data);
       this.setFile(gif, next);
       fs.rmSync(path.join(this.dir, old), { force: true });
-    } catch {
+    } catch (e) {
       this.notConverted++;
+      if ((e as Error).message === DEAD) gif.oneType = true;
     } finally {
       this.converting.delete(gif);
       if (!this.converting.size && !this.closed) {
         const n = this.notConverted;
         this.notConverted = 0;
-        this.opts.onMessage?.(n ? `${n.toLocaleString()} couldn't be converted, so the originals were kept` : "All converted");
+        this.opts.onMessage?.(n ? `${n.toLocaleString()} couldn't be converted, so they stay as they are` : "All converted");
       }
     }
   }

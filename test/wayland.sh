@@ -6,6 +6,7 @@ app=$(realpath "$1")
 dir=$(mktemp -d)
 export XDG_RUNTIME_DIR=$dir/run HOME=$dir GIFBACKUP_DATA=$dir/data
 unset XDG_CONFIG_HOME
+export XDG_SESSION_TYPE=wayland # as in a real login; Electron goes native Wayland on seeing this
 mkdir -m700 "$XDG_RUNTIME_DIR"
 # A startup entry left behind by a copy that no longer exists.
 mkdir -p "$dir/data" "$dir/.config/autostart"
@@ -27,10 +28,15 @@ window() { timeout 5 xwininfo -name "GIF Backup" 2>/dev/null | grep -q IsViewabl
 "$app" > "$dir/app.log" 2>&1 &
 pid=$!
 for _ in $(seq 60); do window && break; sleep 0.25; done
-window || fail "no window"
+window || fail "no XWayland window"
 kill -0 $pid 2>/dev/null || fail "the app handed off to another process"
 echo "ok  window appears"
 
+sleep 1
+# Swapping the process leaves two ended helpers listed as defunct until the app quits. Nothing from
+# before the swap may still be running, which would show up as a second set of these.
+zygotes=$(ps -e -o stat=,args= | grep -v '^Z' | grep -- "/gif-backup --type=zygote" | grep -c -- "--no-zygote-sandbox")
+[ "$zygotes" -le 1 ] || fail "$zygotes sets of helpers running"
 grep -qF "Exec=\"$app\" --hidden" "$entry" || { cat "$entry"; fail "startup entry not repaired"; }
 echo "ok  startup entry points at this copy"
 
@@ -38,10 +44,7 @@ timeout 15 "$app" > "$dir/second.log" 2>&1 || fail "second launch exited with $?
 kill -0 $pid 2>/dev/null || fail "second launch closed the first"
 echo "ok  second launch hands over"
 
-main=$(pgrep -f "/gif-backup" | while read -r p; do
-  tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q -- --type= || { grep -zq "GIFBACKUP_DATA=$GIFBACKUP_DATA" "/proc/$p/environ" 2>/dev/null && echo "$p"; }
-done | head -1)
-kill -TERM "${main:?main process not found}"
+kill -TERM $pid
 wait $pid; code=$?
 [ $code -eq 0 ] || fail "exit code $code"
 echo "ok  quits cleanly"

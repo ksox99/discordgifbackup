@@ -17,9 +17,16 @@ const asset = (name: string) => path.join(__dirname, "../assets", name);
 
 if (process.env.GIFBACKUP_DATA) app.setPath("userData", process.env.GIFBACKUP_DATA);
 
-// Native Wayland windows can't place themselves near the tray or stay on top; XWayland ones can.
-if (linux && process.env.DISPLAY && !app.commandLine.hasSwitch("ozone-platform")) {
-  app.commandLine.appendSwitch("ozone-platform", "x11");
+// Native Wayland windows can't choose their position or stay on top; XWayland ones can. Electron picks
+// one before any of our code runs, so swap this process for one started with the right argument. This
+// isn't a relaunch: it stays the same process, which matters because an AppImage can't start itself again.
+if (linux && process.env.DISPLAY && !process.argv.some((a) => a.startsWith("--ozone-platform"))) {
+  const { execve } = process as { execve?: (file: string, args: string[], env: NodeJS.ProcessEnv) => never };
+  try {
+    execve?.call(process, process.execPath, [process.execPath, "--ozone-platform=x11", ...process.argv.slice(1)], process.env);
+  } catch {
+    // Carry on as we are; only window placement suffers.
+  }
 }
 
 if (!app.requestSingleInstanceLock()) {

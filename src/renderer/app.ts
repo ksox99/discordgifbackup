@@ -343,10 +343,12 @@ function showFolder(): void {
   let n = 0;
   for (const g of library.values()) if (convertible(g, settings.preferGif)) n++;
   const button = $<HTMLButtonElement>("#convert");
-  button.hidden = !n;
+  $("#convert-box").hidden = !n;
   button.disabled = converting;
-  const type = settings.preferGif ? ".gif" : ".mp4";
-  button.textContent = converting ? `Converting… ${n.toLocaleString()} left` : `Convert ${n.toLocaleString()} saved GIF${n === 1 ? "" : "s"} to ${type}`;
+  const [now, wanted] = settings.preferGif ? [".mp4", ".gif"] : [".gif", ".mp4"];
+  const count = n.toLocaleString();
+  $("#convert-text").textContent = n === 1 ? `1 Tenor GIF is currently saved as ${now}.` : `${count} Tenor GIFs are currently saved as ${now}.`;
+  button.textContent = converting ? `Converting… ${count} left` : `Change ${n === 1 ? "it" : "them"} to ${wanted}`;
   let bytes = 0;
   for (const g of library.values()) if (g.file) bytes += g.bytes ?? 0;
   const size = bytes > 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;

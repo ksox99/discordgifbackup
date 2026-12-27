@@ -211,7 +211,7 @@ async function flow() {
   await page.click("[data-act=settings]");
   assert.ok(await page.isHidden("#convert"));
   await page.uncheck("#s-gif");
-  await page.click("#convert:has-text('Convert 1 saved GIF to .mp4')");
+  await page.click("#convert:has-text('Change it to .mp4')");
   await page.waitForSelector("#convert", { state: "hidden" });
   const saved = fs.readdirSync(path.join(libraryDir, "Backups"));
   assert.ok(saved.includes("7.mp4") && !saved.includes("7.gif"));

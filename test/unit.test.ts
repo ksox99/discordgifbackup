@@ -183,6 +183,8 @@ test("converting saved Tenor GIFs both ways", async () => {
   assert.deepEqual(files(), ["cat 3.gif", "cat.mp4", "dog.gif"]); // dog failed: original kept
   assert.match(messages.pop()!, /^1 couldn't/);
   assert.ok(lib.gifs.every((g) => g.file && !g.error));
+  assert.equal(lib.convertSaved(), 0); // Tenor said it doesn't exist: not offered again
+  for (const g of lib.gifs) delete g.oneType;
   broken = false;
   assert.equal(lib.convertSaved(), 1);
   await lib.whenIdle();

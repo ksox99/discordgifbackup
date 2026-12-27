@@ -8,6 +8,8 @@ export interface Gif {
   tags: string[];
   /** Path relative to the library folder, "/"-separated. Null until downloaded. */
   file: string | null;
+  /** Tenor doesn't have this one in another file type, so don't offer to convert it. */
+  oneType?: boolean;
   /** Size and modification time, used to recognise files renamed outside the app. */
   bytes?: number;
   mtime?: number;
