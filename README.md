@@ -7,6 +7,8 @@ A small tray app for Windows and Linux that backs up your Discord favorite GIFs,
 
 Click a GIF to copy its link. Drag one to send the file itself. Right-click to rename, tag or remove it. Search matches names, tags, filenames and links.
 
+Themes: Discord, Windows 98 and Windows 7 Aero (each light or dark), and MS-DOS. Change them in Settings.
+
 ## Install
 
 Download the newest version from [Releases](https://github.com/ksox99/discordgifbackup/releases/latest). No GitHub account needed.

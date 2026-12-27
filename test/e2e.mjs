@@ -183,7 +183,7 @@ async function flow() {
 
   await page.click("[data-tab=library]");
   await page.fill("#query", "");
-  for (const theme of ["win98", "win7", "discord"]) {
+  for (const theme of ["win98", "win98-dark", "win7", "win7-dark", "dos", "discord"]) {
     await page.evaluate((theme) => window.api.setSettings({ theme }), theme);
     await page.waitForSelector(`html[data-theme=${theme}]`);
     for (const width of [320, 380]) {
@@ -194,9 +194,14 @@ async function flow() {
     }
     await shot(page, `theme-${theme}`);
   }
-  await page.click("[data-act=settings]");
-  await shot(page, "settings");
-  await page.keyboard.press("Escape");
+  for (const theme of ["win98-dark", "win7-dark", "dos", "discord"]) {
+    await page.evaluate((theme) => window.api.setSettings({ theme }), theme);
+    await page.waitForSelector(`html[data-theme=${theme}]`);
+    await page.click("[data-act=settings]");
+    assert.equal(await page.inputValue("#s-theme"), theme);
+    await shot(page, `settings-${theme}`);
+    await page.keyboard.press("Escape");
+  }
 
   await page.click("[data-act=settings]");
   await page.click("#update");

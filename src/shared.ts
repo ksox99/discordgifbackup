@@ -35,7 +35,12 @@ export interface SearchPage {
   hasNext: boolean;
 }
 
-export const THEMES = { discord: "Discord", win98: "Windows 98", win7: "Windows 7 (Aero)" } as const;
+export const THEMES = {
+  discord: "Discord",
+  win98: "Windows 98", "win98-dark": "Windows 98 (dark)",
+  win7: "Windows 7 Aero", "win7-dark": "Windows 7 Aero (dark)",
+  dos: "MS-DOS",
+} as const;
 export type Theme = keyof typeof THEMES;
 
 export interface Settings {
