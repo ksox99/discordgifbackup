@@ -59,6 +59,7 @@ export interface State {
   pending: number;
   settings: Settings;
   pinned: boolean;
+  version: string;
 }
 
 export interface ImportResult {
@@ -66,7 +67,18 @@ export interface ImportResult {
   added: number;
 }
 
+/** "install": can replace itself. "page": opens the download page instead. */
+export interface Update {
+  version: string;
+  how: "install" | "page";
+}
+
 export interface Api {
+  checkUpdate(): Promise<Update | null>;
+  /** Resolves to true when the app must be quit and reopened by hand to finish. */
+  installUpdate(): Promise<boolean>;
+  onUpdateProgress(cb: (percent: number) => void): void;
+  quit(): Promise<void>;
   getState(): Promise<State>;
   onState(cb: (s: State) => void): void;
   onMessage(cb: (text: string) => void): void;

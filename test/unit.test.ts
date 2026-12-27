@@ -9,6 +9,7 @@ import { Library } from "../src/library.ts";
 import { candidates, download, nameFromLink, safeFileStem, sniff } from "../src/media.ts";
 import { Masonry } from "../src/renderer/masonry.ts";
 import { matches } from "../src/shared.ts";
+import { downloadUpdate, findUpdate, isNewer } from "../src/update.ts";
 import { FrecencyUserSettings } from "discord-protos";
 
 const gifBytes = (n = 0) => {
@@ -140,6 +141,26 @@ test("favorites and backups are independent", async () => {
   assert.equal(lib.gifs[0]!.backup, false);
 });
 
+test("starred GIFs skip the backup queue, and a restart resumes newest first", async () => {
+  const dir = tmp();
+  const asked: string[] = [];
+  const stuck = (url: string) => (asked.push(url), new Promise<Response>(() => {}));
+  const { lib } = open(dir, stuck);
+  lib.importBackups(Array.from({ length: 50 }, (_, i) => item(i)));
+  assert.equal(asked.length, 4);
+  const star = (n: number) => lib.addFavorite({ link: `https://k/${n}.gif`, preview: "", name: `s${n}`, tags: [], width: 1, height: 1 });
+  star(1);
+  assert.equal(asked.at(-1), "https://k/1.gif"); // started at once, though all slots were busy
+  lib.close();
+
+  const resumed: string[] = [];
+  const again = open(dir, async (url) => (resumed.push(url), serve(url))).lib;
+  await again.whenIdle();
+  assert.equal(resumed[0], "https://k/1.gif");
+  assert.deepEqual(resumed.slice(1, 4), [49, 48, 47].map((n) => item(n).link));
+  assert.equal(resumed.length, 51);
+});
+
 test("folder edits outside the app are picked up", async () => {
   const dir = tmp();
   const { lib } = open(dir, serve);
@@ -194,6 +215,30 @@ test("klipy results drop ads and errors hide the key", async () => {
   assert.equal(asked, "https://api.klipy.com/api/v1/KEY/gifs/search?q=cat+dog&page=2&per_page=30&content_filter=medium");
   assert.deepEqual(page, { hasNext: true, gifs: [{ link: "https://s/hd.gif", preview: "https://s/sm.webp", name: "T", tags: ["x"], width: 10, height: 20 }] });
   await assert.rejects(searchKlipy("KEY", "", 1, async () => { throw new Error("KEY"); }), (e: Error) => !e.message.includes("KEY"));
+});
+
+test("updates: newer only, right file, verified download", async () => {
+  assert.ok(isNewer("0.10.0", "0.9.9") && !isNewer("0.2.0", "0.2.0") && !isNewer("0.1.9", "0.2.0"));
+  const base = "https://github.com/ksox99/discordgifbackup/releases/download/v1.2.3/";
+  const data = Buffer.from("new version");
+  const digest = `sha256:${(await import("node:crypto")).createHash("sha256").update(data).digest("hex")}`;
+  const asset = (name: string, url = base + name) => ({ name, browser_download_url: url, digest });
+  const reply = (assets: object[], status = 200) => async () => Response.json({ tag_name: "v1.2.3", assets }, { status });
+  const all = reply([asset("GIF-Backup-1.2.3-linux-x86_64.AppImage"), asset("GIF-Backup-1.2.3-windows-setup.exe"), asset("GIF-Backup-1.2.3-windows-portable.exe")]);
+  assert.equal(await findUpdate("1.2.3", "setup", all), null);
+  assert.equal(await findUpdate("1.0.0", "setup", reply([], 404)), null);
+  assert.match((await findUpdate("1.0.0", "setup", all))!.file!.url, /windows-setup\.exe$/);
+  assert.equal((await findUpdate("1.0.0", "manual", all))!.file, null);
+  assert.equal((await findUpdate("1.0.0", "appimage", reply([asset("x-linux-x86_64.AppImage", "https://evil.example/x")])))!.file, null);
+
+  const target = path.join(tmp(), "app");
+  fs.writeFileSync(target, "old version");
+  const file = { url: "u", sha256: digest.slice(7) };
+  await assert.rejects(downloadUpdate(file, target, async () => new Response("tampered"), () => {}), /damaged/);
+  assert.equal(fs.readFileSync(target, "utf8"), "old version");
+  await downloadUpdate(file, target, async () => new Response(data), () => {});
+  assert.equal(fs.readFileSync(target, "utf8"), "new version");
+  assert.deepEqual(fs.readdirSync(path.dirname(target)), ["app"]);
 });
 
 test("20,000 GIFs stay fast", async () => {

@@ -1,4 +1,4 @@
-import { matches, THEMES, type Api, type Gif, type RemoteGif, type Settings, type State, type Theme } from "../shared.ts";
+import { matches, THEMES, type Api, type Gif, type RemoteGif, type Settings, type State, type Theme, type Update } from "../shared.ts";
 import { Masonry } from "./masonry.ts";
 
 declare global {
@@ -257,6 +257,9 @@ function selectTab(next: Tab): void {
 let toastTimer = 0;
 function toast(text: string, ms = 2500): void {
   toastBox.textContent = text;
+  // Re-opening puts it above any dialog opened since.
+  if (toastBox.matches(":popover-open")) toastBox.hidePopover();
+  toastBox.showPopover();
   toastBox.classList.add("on");
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => toastBox.classList.remove("on"), ms);
@@ -332,6 +335,7 @@ function fillSettings(): void {
   $<HTMLInputElement>("#s-close").checked = settings.closeAfterCopy;
   $<HTMLInputElement>("#s-auto").checked = settings.autostart;
   showFolder();
+  if (!mustQuit) $("#s-version").textContent = `Version ${version}`;
 }
 
 function showFolder(): void {
@@ -341,8 +345,44 @@ function showFolder(): void {
   $("#s-folder").textContent = `Folder: ${settings.libraryDir} (${size})`;
 }
 
+// ---------- updates ----------
+
+const updateButton = $<HTMLButtonElement>("#update");
+let update: Update | null = null;
+let version = "";
+let mustQuit = false;
+
+async function runUpdate(): Promise<void> {
+  if (mustQuit) return api.quit();
+  updateButton.disabled = true;
+  try {
+    if (!update) {
+      updateButton.textContent = "Checking…";
+      update = await api.checkUpdate();
+      if (!update) toast("You have the latest version");
+    } else if (update.how === "page") {
+      await api.installUpdate();
+    } else {
+      updateButton.textContent = "Downloading…";
+      mustQuit = await api.installUpdate();
+    }
+  } finally {
+    updateButton.disabled = false;
+    updateButton.classList.toggle("primary", !!update);
+    updateButton.textContent = mustQuit
+      ? "Quit to finish"
+      : !update ? "Check for updates" : update.how === "page" ? `Download ${update.version}` : `Update to ${update.version}`;
+    $("#s-version").textContent = mustQuit ? "Updated. Quit, then open the app again." : `Version ${version}`;
+  }
+}
+
+api.onUpdateProgress((percent) => {
+  updateButton.textContent = `Downloading… ${percent}%`;
+});
+
 const actions: Record<string, () => void> = {
   hide: () => api.hide(),
+  update: () => attempt(runUpdate()),
   import: () => openPanel("import"),
   settings: () => openPanel("settings"),
   folder: () => attempt(api.openFolder()),
@@ -455,7 +495,7 @@ function apply(s: State): void {
   for (const g of s.gifs ?? s.set ?? []) library.set(g.id, g);
   for (const id of s.removed ?? []) library.delete(id);
   const keyChanged = settings && settings.klipyKey !== s.settings.klipyKey;
-  ({ settings, pending, pinned } = s);
+  ({ settings, pending, pinned, version } = s);
 
   if (s.gifs || s.set?.length || s.removed?.length) {
     favoriteByLink.clear();

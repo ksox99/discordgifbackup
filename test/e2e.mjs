@@ -1,6 +1,8 @@
 // Drives the real app against local stand-ins for Discord and Klipy.
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
+import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import http from "node:http";
 import { createRequire } from "node:module";
 import * as os from "node:os";
@@ -10,7 +12,7 @@ import { _electron } from "playwright-core";
 
 const electronPath = process.env.E2E_APP ? path.resolve(process.env.E2E_APP) : createRequire(import.meta.url)("electron");
 const shots = process.env.SHOTS;
-const part = process.argv[2]; // "flow" or "large"
+const part = process.argv[2]; // "flow", "large" or "update" (needs E2E_APP and E2E_UPDATE)
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gif-e2e-"));
 let libraryDir = path.join(root, "library");
 
@@ -45,6 +47,7 @@ const favorites = () => FrecencyUserSettings.toBinary(FrecencyUserSettings.creat
     categories: [], hideTooltip: true,
   },
 }));
+let updateFile = null; // { name, data }
 const seen = [];
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, base);
@@ -52,6 +55,11 @@ const server = http.createServer((req, res) => {
   const send = (type, body, code = 200) => res.writeHead(code, { "content-type": type }).end(body);
   if (url.pathname === "/app") return send("text/html", `<title>Discord</title><h1>Fake Discord</h1><button onclick="fetch('/api/v9/users/@me/settings-proto/2',{headers:{authorization:'secret'}})">GIFs</button>`);
   if (url.pathname === "/api/v9/users/@me/settings-proto/2") return send("application/json", JSON.stringify({ settings: Buffer.from(favorites()).toString("base64") }));
+  if (url.pathname.endsWith("/releases/latest")) {
+    const assets = updateFile ? [{ name: updateFile.name, browser_download_url: `${base}/update`, digest: `sha256:${createHash("sha256").update(updateFile.data).digest("hex")}` }] : [];
+    return send("application/json", JSON.stringify({ tag_name: "v99.0.0", assets }));
+  }
+  if (url.pathname === "/update") return res.writeHead(200, { "content-length": updateFile.data.length }).end(updateFile.data);
   if (url.pathname.startsWith("/media/")) return send("image/gif", media(parseInt(url.pathname.slice(7), 10)));
   if (url.pathname.startsWith("/api/v1/")) {
     const page = Number(url.searchParams.get("page"));
@@ -70,7 +78,7 @@ const launch = async () => {
   const app = await _electron.launch({
     executablePath: electronPath,
     args: [".", "--no-sandbox", "--ozone-platform=x11"],
-    env: { ...process.env, GIFBACKUP_DATA: path.join(root, "data"), GIFBACKUP_DISCORD_URL: `${base}/app`, GIFBACKUP_KLIPY_URL: base },
+    env: { ...process.env, GIFBACKUP_DATA: path.join(root, "data"), GIFBACKUP_DISCORD_URL: `${base}/app`, GIFBACKUP_KLIPY_URL: base, GIFBACKUP_UPDATE_URL: base },
   });
   const page = await app.firstWindow();
   page.setDefaultTimeout(8000);
@@ -196,6 +204,12 @@ async function flow() {
   await shot(page, "settings");
   await page.keyboard.press("Escape");
 
+  await page.click("[data-act=settings]");
+  await page.click("#update");
+  await page.waitForSelector("#update:has-text('99.0.0')");
+  await page.keyboard.press("Escape");
+  console.log("ok  finds an update");
+
   // Quitting saves the index.
   await app.close();
   assert.equal(JSON.parse(fs.readFileSync(path.join(libraryDir, "library.json"), "utf8")).gifs.length, 8);
@@ -232,9 +246,42 @@ async function large() {
   assert.ok(stats.search < 500);
 }
 
+/** A real self-update: the AppImage replaces itself; on Windows the installer runs and reopens the app. */
+async function update() {
+  const windows = process.platform === "win32";
+  const data = fs.readFileSync(process.env.E2E_UPDATE);
+  updateFile = windows
+    ? { name: "GIF-Backup-99.0.0-windows-setup.exe", data }
+    : { name: "GIF-Backup-99.0.0-linux-x86_64.AppImage", data: Buffer.concat([data, Buffer.from("new!")]) };
+  ({ app, page } = await launch());
+  const exited = new Promise((r) => app.process().once("exit", r));
+  await page.click("[data-act=settings]");
+  await page.click("#update");
+  await page.waitForSelector("#update:has-text('Update to 99.0.0')");
+  await page.click("#update").catch(() => {});
+  if (!windows) {
+    await page.waitForSelector("#update:has-text('Quit to finish')", { timeout: 30_000 });
+    assert.ok(fs.readFileSync(electronPath).equals(updateFile.data));
+    assert.ok(fs.statSync(electronPath).mode & 0o100);
+    await page.click("#update").catch(() => {});
+    await exited;
+  } else {
+    await exited;
+    const running = () => execSync('tasklist /FI "IMAGENAME eq GIF Backup.exe"').toString().includes("GIF Backup.exe");
+    const old = fs.statSync(electronPath).ctimeMs;
+    const end = Date.now() + 60_000;
+    while (Date.now() < end && !(running() && fs.existsSync(electronPath) && fs.statSync(electronPath).ctimeMs !== old)) await new Promise((r) => setTimeout(r, 500));
+    assert.ok(running(), "the installer should reopen the app");
+    assert.notEqual(fs.statSync(electronPath).ctimeMs, old, "the installer should replace the app");
+    execSync('taskkill /F /IM "GIF Backup.exe"');
+  }
+  console.log("ok  updates itself");
+}
+
 try {
-  if (part !== "large") await flow();
-  if (part !== "flow") await large();
+  if (part === "update") await update();
+  if (part !== "large" && part !== "update") await flow();
+  if (part !== "flow" && part !== "update") await large();
   console.log("ALL OK");
 } finally {
   await app?.close().catch(() => {});

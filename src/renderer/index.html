@@ -33,7 +33,7 @@
 
   <footer><span id="status"></span><button id="retry" hidden>Retry failed</button><span id="klipy" hidden>Powered by KLIPY</span></footer>
 
-  <div id="toast" role="status"></div>
+  <div id="toast" role="status" popover="manual"></div>
   <div id="menu" role="menu" hidden></div>
 
   <dialog id="import">
@@ -68,6 +68,8 @@
     <p id="s-folder"></p>
     <button data-act="choose">Change folder</button>
     <button data-act="forget">Log out of Discord</button>
+    <p id="s-version"></p>
+    <button id="update" data-act="update">Check for updates</button>
     <form method="dialog"><button>Close</button></form>
   </dialog>
 

@@ -8,6 +8,8 @@ import type { Gif, ImportResult, RemoteGif } from "./shared.ts";
 const INDEX = "library.json";
 const FOLDERS = ["Backups", "Favorites"] as const;
 const PARALLEL = 4;
+/** Extra downloads allowed for GIFs just starred, so a busy backup never holds them up. */
+const EXTRA = 2;
 const SAVE_EVERY = 2000;
 
 interface Options {
@@ -50,7 +52,7 @@ export class Library {
     for (const f of FOLDERS) fs.mkdirSync(path.join(dir, f), { recursive: true });
     this.load();
     this.scan();
-    this.enqueue(this.gifs.filter((g) => !g.file && !g.error));
+    this.enqueue(newestFirst(this.gifs.filter((g) => !g.file && !g.error)));
   }
 
   get gifs(): Gif[] {
@@ -96,7 +98,7 @@ export class Library {
   importBackups(items: ImportedGif[]): ImportResult {
     const todo: Gif[] = [];
     let added = 0;
-    let time = Date.now();
+    let time = Date.now() - items.length; // one apart, to keep their order, but never in the future
     for (const item of [...items].sort((a, b) => a.order - b.order)) {
       let gif = this.byLink.get(item.link);
       if (!gif) {
@@ -120,12 +122,10 @@ export class Library {
 
   addFavorite(remote: RemoteGif): void {
     let gif = this.byLink.get(remote.link);
-    if (!gif) {
-      gif = this.create({ ...remote, src: remote.link }, Date.now());
-      this.enqueue([gif]);
-    }
+    gif ??= this.create({ ...remote, src: remote.link }, Date.now());
     gif.favorite = true;
     gif.favoritedAt = Date.now();
+    if (!gif.file) this.fetchNow(gif);
     this.touch(gif);
   }
 
@@ -173,7 +173,7 @@ export class Library {
   }
 
   retryFailed(): void {
-    const failed = this.gifs.filter((g) => g.error && !g.file && (g.src || g.link));
+    const failed = newestFirst(this.gifs.filter((g) => g.error && !g.file && (g.src || g.link)));
     for (const g of failed) delete g.error;
     this.enqueue(failed);
   }
@@ -298,15 +298,26 @@ export class Library {
   private pump(): void {
     while (!this.closed && this.active < PARALLEL && this.queue.size) {
       const [gif] = this.queue as Iterable<Gif> as [Gif];
-      this.queue.delete(gif);
-      this.active++;
-      void this.fetchOne(gif).finally(() => {
-        this.active--;
-        this.pump();
-        this.touch(gif);
-        if (!this.pending) this.idle.splice(0).forEach((r) => r());
-      });
+      this.start(gif);
     }
+  }
+
+  /** Skip the queue: this is a GIF the user just picked and is looking at. */
+  private fetchNow(gif: Gif): void {
+    delete gif.error;
+    if (this.active < PARALLEL + EXTRA) this.start(gif);
+    else this.queue = new Set([gif, ...this.queue]);
+  }
+
+  private start(gif: Gif): void {
+    this.queue.delete(gif);
+    this.active++;
+    void this.fetchOne(gif).finally(() => {
+      this.active--;
+      this.pump();
+      this.touch(gif);
+      if (!this.pending) this.idle.splice(0).forEach((r) => r());
+    });
   }
 
   private async fetchOne(gif: Gif): Promise<void> {
@@ -381,5 +392,9 @@ export class Library {
     }
   }
 }
+
+/** The order the grid shows them in, so what's on screen first arrives first. */
+const newestFirst = (gifs: Gif[]) =>
+  gifs.sort((a, b) => (b.favoritedAt ?? b.addedAt) - (a.favoritedAt ?? a.addedAt));
 
 const extension = (file: string) => path.extname(file).slice(1).toLowerCase().replace("jpeg", "jpg");

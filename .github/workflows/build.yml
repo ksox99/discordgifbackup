@@ -27,12 +27,24 @@ jobs:
       - name: Test the packaged app
         run: ${{ matrix.run }} node test/e2e.mjs
         env: { E2E_APP: "${{ matrix.app }}" }
+      - name: Test updating the installed Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-Item release/*-windows-setup.exe).FullName
+          Start-Process $setup -ArgumentList "/S" -Wait
+          $env:E2E_APP = "$env:LOCALAPPDATA\Programs\gif-backup\GIF Backup.exe"
+          if (!(Test-Path $env:E2E_APP)) { Get-ChildItem "$env:LOCALAPPDATA\Programs"; exit 1 }
+          $env:E2E_UPDATE = $setup
+          node test/e2e.mjs update
       - name: Test the AppImage on Wayland
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq weston xwayland x11-utils fuse libfuse2t64
           test/wayland.sh release/*.AppImage
+          cp release/*.AppImage "$RUNNER_TEMP/old.AppImage"
+          E2E_APP="$RUNNER_TEMP/old.AppImage" E2E_UPDATE="$(ls release/*.AppImage)" xvfb-run -a node test/e2e.mjs update
       - uses: actions/upload-artifact@v4
         with:
           name: GIF-Backup-${{ runner.os }}

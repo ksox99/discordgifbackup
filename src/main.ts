@@ -1,6 +1,7 @@
 import {
   app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, protocol, screen, shell, Tray,
 } from "electron";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { connectDiscord, forgetDiscord, isConnecting } from "./connect.ts";
@@ -8,6 +9,7 @@ import { parseImport } from "./discord.ts";
 import { searchKlipy } from "./klipy.ts";
 import { Library } from "./library.ts";
 import { MEDIA_TYPES } from "./media.ts";
+import { downloadUpdate, findUpdate, type Install, type Release } from "./update.ts";
 import { THEMES, type Api, type ImportResult, type Settings, type State } from "./shared.ts";
 
 const linux = process.platform === "linux";
@@ -90,7 +92,7 @@ function applyAutostart(on: boolean): void {
 
 // ---------- state ----------
 
-const status = () => ({ pending: library.pending, settings, pinned });
+const status = () => ({ pending: library.pending, settings, pinned, version: app.getVersion() });
 const fullState = (): State => ({ gifs: library.gifs, ...status() });
 
 let queued: NodeJS.Timeout | undefined;
@@ -229,9 +231,49 @@ function serveGifs(): void {
   });
 }
 
+// ---------- updates ----------
+
+const install: Install = process.env.APPIMAGE
+  ? "appimage"
+  : process.platform === "win32" && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE ? "setup" : "manual";
+let release: Release | null = null;
+let updating = false;
+
+async function installUpdate(): Promise<boolean> {
+  if (!release) throw new Error("Check for updates first.");
+  if (!release.file) {
+    await shell.openExternal(release.page);
+    return false;
+  }
+  if (updating) throw new Error("Already updating.");
+  updating = true;
+  try {
+    const appimage = install === "appimage";
+    // The running AppImage keeps using the old file until it quits, so it's safe to replace.
+    const target = appimage ? process.env.APPIMAGE! : path.join(app.getPath("temp"), `gif-backup-${release.version}-setup.exe`);
+    await downloadUpdate(release.file, target, (url, init) => net.fetch(url, init), (percent) => {
+      if (!win.isDestroyed()) win.webContents.send("updateProgress", percent);
+    });
+    // An AppImage can't reliably restart itself, so the user reopens it.
+    if (appimage) return true;
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(target, ["--updated", "/S", "--force-run"], { detached: true, stdio: "ignore" });
+      child.once("error", reject);
+      child.once("spawn", () => {
+        child.unref();
+        resolve();
+      });
+    });
+    app.quit(); // the installer waits for this, then opens the new version
+    return false;
+  } finally {
+    updating = false;
+  }
+}
+
 // ---------- requests from the UI ----------
 
-type Handlers = Omit<Api, "onState" | "onMessage" | "onOpenPanel" | "startDrag" | "setSize" | "hide">;
+type Handlers = Omit<Api, "onState" | "onMessage" | "onOpenPanel" | "onUpdateProgress" | "startDrag" | "setSize" | "hide">;
 
 const handlers: { [K in keyof Handlers]: (...args: Parameters<Handlers[K]>) => Awaited<ReturnType<Handlers[K]>> | ReturnType<Handlers[K]> } = {
   getState: fullState,
@@ -299,6 +341,14 @@ const handlers: { [K in keyof Handlers]: (...args: Parameters<Handlers[K]>) => A
   async setPinned(on) {
     pinned = on;
     pushState();
+  },
+  async checkUpdate() {
+    release = await findUpdate(app.getVersion(), install, (url, init) => net.fetch(url, init));
+    return release && { version: release.version, how: release.file ? "install" : "page" };
+  },
+  installUpdate,
+  async quit() {
+    app.quit();
   },
   async openKlipySignup() {
     await shell.openExternal("https://partner.klipy.com");

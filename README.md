@@ -10,13 +10,17 @@ Click a GIF to copy its link. Drag one to send the file itself. Right-click to r
 
 ## Install
 
-Download the latest build from the **Actions** tab (open the newest run and scroll to *Artifacts*), or from **Releases** once a version is tagged.
+Download the newest version from [Releases](https://github.com/ksox99/discordgifbackup/releases/latest). No GitHub account needed.
 
 - **Windows:** `windows-setup.exe`, or `windows-portable.exe` to run without installing. The builds aren't signed, so SmartScreen may warn you: choose *More info*, then *Run anyway*.
 - **Ubuntu, Debian, Mint:** the `.deb`.
 - **Other Linux:** the `.AppImage`. Mark it executable first.
 
 GNOME hides tray icons unless you have the AppIndicator extension. Without it, launch the app again to bring up its window.
+
+### Updating
+
+Open Settings and click **Check for updates**. The app only contacts GitHub when you click it. The Windows installer version updates and reopens itself. The AppImage updates its own file, then asks you to quit and reopen it. The portable and `.deb` versions open the download page instead.
 
 ## Backing up from Discord
 

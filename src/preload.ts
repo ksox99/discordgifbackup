@@ -13,13 +13,14 @@ const call = (name: string) => async (...args: unknown[]) => {
 const calls = [
   "getState", "importText", "connectDiscord", "forgetDiscord", "retryFailed", "addFavorite", "setFavorite",
   "removeBackup", "edit", "copy", "showInFolder", "openFolder", "chooseFolder", "search", "setSettings",
-  "setPinned", "openKlipySignup",
+  "setPinned", "openKlipySignup", "checkUpdate", "installUpdate", "quit",
 ] satisfies (keyof Api)[];
 
 contextBridge.exposeInMainWorld("api", {
   ...Object.fromEntries(calls.map((name) => [name, call(name)])),
   onState: on("state"),
   onMessage: on("message"),
+  onUpdateProgress: on("updateProgress"),
   onOpenPanel: on("panel"),
   startDrag: (id: string) => ipcRenderer.send("startDrag", id),
   setSize: (id: string, w: number, h: number) => ipcRenderer.send("setSize", id, w, h),
