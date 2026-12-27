@@ -58,20 +58,36 @@ jobs:
             release/*.deb
           if-no-files-found: error
 
+  # A new version number on the default branch is published once every test above passes.
+  # Pushes that don't change the version do nothing here.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref_name == github.event.repository.default_branch || startsWith(github.ref, 'refs/tags/v'))
     needs: build
     runs-on: ubuntu-latest
+    concurrency: release
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v5
+      - name: Decide whether to publish
+        id: check
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          files=$(gh release view "$tag" --json assets --jq '.assets | length' 2>/dev/null || echo none)
+          echo "$tag has files: $files"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
+        if: steps.check.outputs.files == 'none' || steps.check.outputs.files == '0'
         with: { path: files, merge-multiple: true }
-      # Publishing a release on the website creates the tag, so the release may already exist.
-      - run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" files/* --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" files/* --generate-notes
-          fi
-        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+      - name: Publish
+        if: steps.check.outputs.files == 'none'
+        run: gh release create "${{ steps.check.outputs.tag }}" files/* --target "$GITHUB_SHA" --title "GIF Backup ${{ steps.check.outputs.tag }}" --generate-notes
+      - name: Add files to a release made on the website
+        if: steps.check.outputs.files == '0'
+        run: gh release upload "${{ steps.check.outputs.tag }}" files/*

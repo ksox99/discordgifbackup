@@ -60,4 +60,4 @@ npm run e2e        # drive the real app against fake Discord and Klipy servers
 npm run dist       # package for the current system
 ```
 
-Push a tag such as `v0.1.0` to publish a release.
+To release, change the version with `npm version 1.2.3 --no-git-tag-version` and push to the default branch. GitHub Actions publishes it once the tests pass on Windows and Linux.
