@@ -95,7 +95,7 @@ const shot = async (page, name) => {
 let app, page;
 async function flow() {
   ({ app, page } = await launch());
-  assert.match(await page.textContent("#empty"), /No backups yet/);
+  assert.match(await page.textContent("#empty"), /No GIFs yet/);
 
   // Log-in window: captures the list when the page loads it, then closes.
   await page.click("[data-act=import]");
@@ -125,19 +125,17 @@ async function flow() {
   await page.waitForFunction(() => document.querySelector("#toast").textContent === "Found 7, 0 new");
   console.log("ok  manual paste");
 
-  // Backups: search and copy. Favorites includes every backup.
+  // Search and copy.
   await page.fill("#query", "cat hap");
   assert.equal(await page.locator(".tile").count(), 1);
   await page.click(".tile");
   await page.waitForFunction(() => document.querySelector("#toast").textContent === "Link copied");
   assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), `${base}/view/happy-cat.gif`);
   assert.equal(await page.locator(".heart").count(), 0);
-  await page.click("[data-tab=favorites]");
-  assert.equal(await page.textContent("#status"), "7 GIFs, 1 failed");
   await page.fill("#query", "zzz");
   assert.match(await page.textContent("#empty"), /Nothing matches/);
   await page.fill("#query", "happy");
-  console.log("ok  search, copy, backups in favorites");
+  console.log("ok  search and copy");
 
   // Rename through the menu renames the file.
   await page.click(".tile", { button: "right" });
@@ -177,17 +175,13 @@ async function flow() {
   await page.mouse.move(5, 5);
   await page.waitForFunction((s) => getComputedStyle(document.querySelector(s)).opacity === "1", star);
   await shot(page, "starred");
-  await page.click("[data-tab=favorites]");
+  await page.click("[data-tab=library]");
   await page.fill("#query", "");
   await page.waitForFunction(() => document.querySelector("#status").textContent === "8 GIFs, 1 failed");
-  // The starred result is a favorite but not a backup.
-  await page.click("[data-tab=backups]");
-  await page.fill("#query", "");
-  assert.equal(await page.textContent("#status"), "7 GIFs, 1 failed");
   assert.deepEqual(fs.readdirSync(path.join(libraryDir, "Favorites")), ["result 24.gif"]);
   console.log("ok  Klipy search and favoriting a result");
 
-  await page.click("[data-tab=backups]");
+  await page.click("[data-tab=library]");
   await page.fill("#query", "");
   for (const theme of ["win98", "win7", "discord"]) {
     await page.evaluate((theme) => window.api.setSettings({ theme }), theme);

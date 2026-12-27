@@ -83,7 +83,11 @@ code, kbd { user-select: text; background: var(--input); padding: 0 4px; border-
   .tools button { padding: 3px; }
   .tools svg { width: 17px; height: 17px; }
 }
-@media (max-width: 350px) { nav button { font-size: 12px !important; padding: 4px 4px; } }
+@media (max-width: 350px) {
+  nav button { font-size: 11px !important; padding: 4px 3px; letter-spacing: -.2px; }
+  .tools button { padding: 2px; }
+  .row { gap: 3px; }
+}
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } .heart.pop { animation: none; } }
 
 /* ---------- Windows 98 ---------- */

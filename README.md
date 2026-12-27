@@ -2,8 +2,7 @@
 
 A small tray app for Windows and Linux that backs up your Discord favorite GIFs, so you can clear space in Discord without losing any.
 
-- **Favorites:** everything you've kept in one place: all your backups, plus any GIFs you star in GIF search.
-- **Backups:** only the GIFs backed up from Discord. Removing a favorite in Discord never removes it here.
+- **Backups & Favorites:** everything you've kept, in one place: GIFs backed up from Discord, plus any you star in GIF search. Removing a favorite in Discord never removes it here.
 - **GIF search:** searches Klipy. Needs a [free key](https://partner.klipy.com), added in Settings.
 
 Click a GIF to copy its link. Drag one to send the file itself. Right-click to rename, tag or remove it. Search matches names, tags, filenames and links.

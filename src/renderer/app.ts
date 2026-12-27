@@ -6,7 +6,7 @@ declare global {
 }
 const api = window.api;
 
-type Tab = "favorites" | "backups" | "search";
+type Tab = "library" | "search";
 interface Tile { key: string; name: string; link: string; width: number; height: number; gif?: Gif; remote?: RemoteGif }
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -18,8 +18,8 @@ const library = new Map<string, Gif>();
 let settings: Settings;
 let pending = 0;
 let pinned = false;
-let tab: Tab = "backups";
-const queries: Record<Tab, string> = { favorites: "", backups: "", search: "" };
+let tab: Tab = "library";
+const queries: Record<Tab, string> = { library: "", search: "" };
 
 // ---------- grid ----------
 
@@ -31,11 +31,9 @@ function currentTiles(): Tile[] {
   if (tab === "search") {
     return remote.gifs.map((g) => ({ key: g.link, name: g.name, link: g.link, width: g.width, height: g.height, remote: g }));
   }
-  const fav = tab === "favorites";
-  // Favorites holds everything you've kept: backups plus starred GIFs.
-  const time = (g: Gif) => (fav ? g.favoritedAt ?? g.addedAt : g.addedAt);
+  const time = (g: Gif) => g.favoritedAt ?? g.addedAt;
   return [...library.values()]
-    .filter((g) => (g.backup || (fav && g.favorite)) && matches(g, queries[tab]))
+    .filter((g) => matches(g, queries[tab]))
     .sort((a, b) => time(b) - time(a))
     .map((g) => ({ key: g.id, name: g.name, link: g.link || g.src, width: g.width, height: g.height, gif: g }));
 }
@@ -119,7 +117,7 @@ function createTile(tile: Tile): HTMLElement {
 function syncStar(el: HTMLElement, tile: Tile): void {
   let heart = el.querySelector<HTMLButtonElement>(".heart");
   if (tile.gif?.backup) {
-    heart?.remove(); // always in Favorites, so there is nothing to star
+    heart?.remove(); // always kept, so there is nothing to star
     return;
   }
   const on = String(isFavorite(tile));
@@ -237,8 +235,7 @@ function emptyText(): [string, string?, string?] | null {
     return [remote.error || "No GIFs found."];
   }
   if (queries[tab]) return ["Nothing matches that search."];
-  if (tab === "favorites") return ["Your backups and the GIFs you star in GIF search show up here.", "Back up from Discord", "import"];
-  return ["No backups yet.", "Back up from Discord", "import"];
+  return ["No GIFs yet. Your Discord backups and the GIFs you star in GIF search show up here.", "Back up from Discord", "import"];
 }
 
 function selectTab(next: Tab): void {
@@ -247,7 +244,7 @@ function selectTab(next: Tab): void {
     b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   }
   query.value = queries[tab];
-  query.placeholder = { favorites: "Search Favorites", backups: "Search Backups", search: "Search KLIPY" }[tab];
+  query.placeholder = { library: "Search Backups & Favorites", search: "Search KLIPY" }[tab];
   scroller.scrollTop = 0;
   refresh();
   if (tab === "search" && !remote.gifs.length && !remote.loading) void runSearch();
@@ -400,7 +397,7 @@ const actions: Record<string, () => void> = {
       ({ found, added }) => {
         box.value = "";
         dialogs.import.close();
-        selectTab("backups");
+        selectTab("library");
         toast(`Found ${found.toLocaleString()}, ${added.toLocaleString()} new`);
       },
       (e: Error) => ($("#import-error").textContent = e.message),
@@ -515,5 +512,5 @@ api.onMessage((text) => toast(text, 4000));
 api.onOpenPanel(openPanel);
 void api.getState().then((s) => {
   apply(s);
-  selectTab("backups");
+  selectTab("library");
 });
