@@ -12,7 +12,7 @@ const electronPath = process.env.E2E_APP ? path.resolve(process.env.E2E_APP) : c
 const shots = process.env.SHOTS;
 const part = process.argv[2]; // "flow" or "large"
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gif-e2e-"));
-const libraryDir = path.join(root, "library");
+let libraryDir = path.join(root, "library");
 
 /** A small animated GIF: two flat frames. */
 function makeGif(w, h, colors) {
@@ -191,6 +191,8 @@ async function flow() {
 }
 
 async function large() {
+  libraryDir = path.join(root, "large");
+  fs.writeFileSync(path.join(root, "data/settings.json"), JSON.stringify({ libraryDir }));
   fs.mkdirSync(path.join(libraryDir, "Backups"), { recursive: true });
   const samples = Array.from({ length: 40 }, (_, i) => media(i));
   for (let i = 0; i < 20_000; i++) fs.writeFileSync(path.join(libraryDir, "Backups", `bulk ${i}.gif`), samples[i % 40]);
