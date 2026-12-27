@@ -54,7 +54,7 @@ const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 function loadSettings(): Settings {
   const defaults: Settings = {
     theme: "discord", klipyKey: "", preferGif: true, closeAfterCopy: true, autostart: false, autoCheck: true,
-    libraryDir: path.join(app.getPath("pictures"), "GIF Backup"), width: 380, height: 560,
+    libraryDir: path.join(app.getPath("pictures"), "GIF Backup"), width: 380, height: 560, position: null,
   };
   try {
     return clean({ ...defaults, ...JSON.parse(fs.readFileSync(settingsFile(), "utf8")) }, defaults);
@@ -68,6 +68,7 @@ function clean(s: Settings, fallback: Settings): Settings {
   for (const key of Object.keys(fallback) as (keyof Settings)[]) {
     if (typeof s[key] === typeof fallback[key]) (out as Record<string, unknown>)[key] = s[key];
   }
+  if (!Number.isInteger(out.position?.x) || !Number.isInteger(out.position?.y)) out.position = null;
   if (!Object.hasOwn(THEMES, out.theme)) out.theme = fallback.theme;
   return out;
 }
@@ -87,7 +88,7 @@ function applyAutostart(on: boolean): void {
   if (!on) return fs.rmSync(file, { force: true });
   const exec = (process.env.APPIMAGE ?? process.execPath).replace(/(["\\`$])/g, "\\$1").replace(/%/g, "%%");
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=GIF Backup\nExec="${exec}" --hidden\nX-GNOME-Autostart-enabled=true\n`);
+  fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=GIF Backup\nIcon=gif-backup\nExec="${exec}" --hidden\nX-GNOME-Autostart-enabled=true\n`);
 }
 
 // ---------- state ----------
@@ -112,7 +113,7 @@ function openLibrary(dir: string): Library {
     trash: (file) => shell.trashItem(file),
     preferGif: () => settings.preferGif,
     onChange: pushState,
-    onError: message,
+    onMessage: message,
   });
 }
 
@@ -155,26 +156,87 @@ function rememberSize(): void {
 function hide(): void {
   if (!win.isVisible()) return;
   rememberSize(); // "resized" isn't emitted on Linux
+  rememberPosition();
   hiddenAt = Date.now();
   win.hide();
+}
+
+/** Where the window ended up after we placed it, to tell when the user has moved it since. */
+let placed: Electron.Rectangle | null = null;
+let settling: NodeJS.Timeout | undefined;
+
+function rememberPosition(): void {
+  clearTimeout(settling);
+  if (!placed) return;
+  const now = win.getBounds();
+  const near = (a: number, b: number) => Math.abs(a - b) <= 2;
+  // Dragging an edge to resize leaves the opposite edge where it was. Only a real move shifts both.
+  const movedX = !near(now.x, placed.x) && !near(now.x + now.width, placed.x + placed.width);
+  const movedY = !near(now.y, placed.y) && !near(now.y + now.height, placed.y + placed.height);
+  if (movedX || movedY || (settings.position && (!near(now.x, placed.x) || !near(now.y, placed.y)))) {
+    settings.position = { x: now.x, y: now.y };
+    saveSettings();
+  }
+  placed = null;
+}
+
+function resetPosition(): void {
+  placed = null;
+  settings.position = null;
+  saveSettings();
+  if (win.isVisible()) win.hide();
+  show();
+}
+
+const clamp = (v: number, min: number, max: number) => Math.round(Math.max(min, Math.min(v, max)));
+
+function targetPosition(): { x: number; y: number } {
+  const [width, height] = win.getSize() as [number, number];
+  if (settings.position) {
+    // Exactly where it was left, unless that screen is gone.
+    const { bounds } = screen.getDisplayMatching({ ...settings.position, width, height });
+    return {
+      x: clamp(settings.position.x, bounds.x - width + 80, bounds.x + bounds.width - 80),
+      y: clamp(settings.position.y, bounds.y, bounds.y + bounds.height - 60),
+    };
+  }
+  // Linux trays don't report where they are, but the space their panel takes up shows which edge they're on.
+  // On Wayland the cursor position is unreliable too, so assume the main screen.
+  const icon = tray.getBounds();
+  const known = icon.width > 0 && (icon.x !== 0 || icon.y !== 0);
+  const display = known ? screen.getDisplayMatching(icon)
+    : linux && process.env.WAYLAND_DISPLAY ? screen.getPrimaryDisplay()
+    : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const { workArea: area, bounds } = display;
+  const left = area.x + 8, right = area.x + area.width - width - 8;
+  const top = area.y + 8, bottom = area.y + area.height - height - 8;
+  const panelOnTop = area.y > bounds.y && area.y + area.height >= bounds.y + bounds.height;
+  const panelOnLeft = area.x > bounds.x && area.x + area.width >= bounds.x + bounds.width;
+  if (!known) return { x: panelOnLeft ? left : right, y: panelOnTop ? top : bottom };
+  return {
+    x: clamp(icon.x + icon.width / 2 - width / 2, left, right),
+    y: icon.y + icon.height / 2 > area.y + area.height / 2 ? bottom : top,
+  };
 }
 
 function show(): void {
   if (!win.isVisible()) {
     library.scan();
-    const [w, h] = win.getSize() as [number, number];
-    // Many Linux trays report no position; fall back to the screen the cursor is on.
-    const icon = tray.getBounds();
-    const known = icon.width > 0 && (icon.x !== 0 || icon.y !== 0);
-    const display = known ? screen.getDisplayMatching(icon) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const area = display.workArea;
-    const clamp = (v: number, min: number, max: number) => Math.round(Math.max(min, Math.min(v, max)));
-    const x = known ? icon.x + icon.width / 2 - w / 2 : area.x + area.width;
-    const y = known ? icon.y + icon.height / 2 : area.y > display.bounds.y ? area.y : area.y + area.height;
-    win.setPosition(
-      clamp(x, area.x + 8, area.x + area.width - w - 8),
-      clamp(y > area.y + area.height / 2 ? area.y + area.height : area.y, area.y + 8, area.y + area.height - h - 8),
-    );
+    const { x, y } = targetPosition();
+    win.setPosition(x, y);
+    win.show();
+    // Some window managers (KDE) may put new windows in the middle whatever they ask for, but respect a
+    // move once they're open. That only becomes visible a moment later, so look again a few times.
+    clearTimeout(settling);
+    const delays = [30, 70, 150, 250];
+    const settle = () => {
+      if (!win.isVisible()) return;
+      const now = win.getBounds();
+      if (!delays.length) placed = now;
+      else if (Math.abs(now.x - x) > 2 || Math.abs(now.y - y) > 2) win.setPosition(x, y);
+      if (delays.length) settling = setTimeout(settle, delays.shift());
+    };
+    settling = setTimeout(settle, delays.shift());
   }
   win.show();
   win.focus();
@@ -199,6 +261,7 @@ function createTray(): void {
     { label: "Back up from Discord…", click: () => openPanel("import") },
     { label: "Open backup folder", click: () => void shell.openPath(library.dir) },
     { label: "Settings", click: () => openPanel("settings") },
+    { label: "Move window back to tray", click: resetPosition },
     { type: "separator" },
     { label: "Quit", click: () => app.quit() },
   ]));
@@ -313,6 +376,7 @@ const handlers: { [K in keyof Handlers]: (...args: Parameters<Handlers[K]>) => A
     ),
   forgetDiscord,
   retryFailed: () => library.retryFailed(),
+  convertSaved: () => library.convertSaved(),
   addFavorite: (gif) => library.addFavorite(gif),
   setFavorite: (id, on) => library.setFavorite(id, on),
   removeBackup: (id) => library.removeBackup(id),
@@ -390,6 +454,8 @@ function start(): void {
     return app.quit();
   }
   createTray();
+  // Keep the startup entry pointing at this copy: an AppImage may have been moved or replaced.
+  if (settings.autostart) applyAutostart(true);
 
   for (const [name, fn] of Object.entries(handlers)) {
     ipcMain.handle(name, async (_e, ...args) => {

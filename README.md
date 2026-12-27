@@ -23,6 +23,10 @@ GNOME hides tray icons unless you have the AppIndicator extension. Without it, l
 
 A dot on the Settings icon means there's a new version; open Settings to install it. The app asks GitHub at startup and once a day, which you can turn off with *Tell me about updates*. Nothing installs until you click. The Windows installer version updates and reopens itself. The AppImage updates its own file, then asks you to quit and reopen it. The portable and `.deb` versions open the download page instead.
 
+### The window
+
+It opens by the system tray. If you drag it somewhere else, it reopens there. To undo that, right-click the tray icon and choose *Move window back to tray*.
+
 ## Backing up from Discord
 
 Click the download icon, then either:
@@ -48,7 +52,7 @@ The window itself runs on Electron, which is built on Google's open-source Chrom
 
 `Pictures/GIF Backup` by default, with a `Backups` folder for GIFs from Discord and a `Favorites` folder for ones you starred in GIF search. You can rename, delete or add files there yourself; the app catches up the next time it opens. `library.json` holds the links, names and tags, so keep it with the files.
 
-Tenor GIFs are saved as `.gif`. For thousands of GIFs, turning that off in Settings saves much smaller `.mp4` files instead.
+Tenor GIFs are saved as `.gif`. For thousands of GIFs, turning that off in Settings saves much smaller `.mp4` files instead. A button there converts the ones you already have, in either direction, by downloading them from Tenor again. Each original is kept until its replacement is saved.
 
 ## Development
 

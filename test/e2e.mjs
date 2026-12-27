@@ -60,6 +60,8 @@ const server = http.createServer((req, res) => {
     return send("application/json", JSON.stringify({ tag_name: "v99.0.0", assets }));
   }
   if (url.pathname === "/update") return res.writeHead(200, { "content-length": updateFile.data.length }).end(updateFile.data);
+  if (url.pathname === "/xAAAAC/7.gif") return send("image/gif", media(7));
+  if (url.pathname === "/xAAAPo/7.mp4") return send("video/mp4", Buffer.from("....ftypisom-not-really-a-video"));
   if (url.pathname.startsWith("/media/")) return send("image/gif", media(parseInt(url.pathname.slice(7), 10)));
   if (url.pathname.startsWith("/api/v1/")) {
     const page = Number(url.searchParams.get("page"));
@@ -203,6 +205,19 @@ async function flow() {
     await page.keyboard.press("Escape");
   }
 
+  // Convert a saved Tenor GIF.
+  await page.evaluate(() => window.api.importText("https://media.tenor.com/xAAAPo/7.mp4"));
+  await page.waitForFunction(() => document.querySelector("#status").textContent === "9 GIFs, 1 failed");
+  await page.click("[data-act=settings]");
+  assert.ok(await page.isHidden("#convert"));
+  await page.uncheck("#s-gif");
+  await page.click("#convert:has-text('Convert 1 saved GIF to .mp4')");
+  await page.waitForSelector("#convert", { state: "hidden" });
+  const saved = fs.readdirSync(path.join(libraryDir, "Backups"));
+  assert.ok(saved.includes("7.mp4") && !saved.includes("7.gif"));
+  await page.keyboard.press("Escape");
+  console.log("ok  convert to mp4");
+
   await page.click("[data-act=settings]");
   await page.click("#update");
   await page.waitForSelector("#update:has-text('99.0.0')");
@@ -221,7 +236,7 @@ async function flow() {
 
   // Quitting saves the index.
   await app.close();
-  assert.equal(JSON.parse(fs.readFileSync(path.join(libraryDir, "library.json"), "utf8")).gifs.length, 8);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(libraryDir, "library.json"), "utf8")).gifs.length, 9);
 }
 
 async function large() {

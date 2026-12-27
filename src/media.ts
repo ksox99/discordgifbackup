@@ -21,6 +21,20 @@ export function normalizeUrl(url: string): string {
   return url.startsWith("//") ? `https:${url}` : url;
 }
 
+/**
+ * Tenor serves each GIF in several formats, told apart by the end of the media ID.
+ * Returns the address of the same GIF as another type, or null if it isn't a Tenor file.
+ */
+export function tenorAs(raw: string, type: "gif" | "mp4"): string | null {
+  const m = /^(https:\/\/media\d*\.tenor\.co(?:m)?\/(?:m\/)?[\w-]+)AAA[A-Za-z0-9]{2}\/([^?]+)\.(?:mp4|webm|gif|webp)(?:\?.*)?$/.exec(normalizeUrl(raw));
+  return m && `${m[1]}${type === "gif" ? "AAAAC" : "AAAPo"}/${m[2]}.${type}`;
+}
+
+/** Whether a saved GIF can be swapped for the preferred file type. */
+export function convertible(gif: { file: string | null; src: string }, preferGif: boolean): boolean {
+  return !!gif.file && gif.file.toLowerCase().endsWith(preferGif ? ".mp4" : ".gif") && !!tenorAs(gif.src, "gif");
+}
+
 /** URLs worth trying for a GIF, best first. */
 export function candidates(src: string, link: string, preferGif: boolean): string[] {
   const urls: string[] = [];
@@ -28,9 +42,9 @@ export function candidates(src: string, link: string, preferGif: boolean): strin
     if (!raw) return;
     const url = normalizeUrl(raw);
     if (preferGif) {
-      // Discord stores Tenor favorites as MP4. The same media ID with another suffix is the GIF.
-      const m = /^(https:\/\/media\d*\.tenor\.co(?:m)?\/(?:m\/)?[\w-]+)AAAP[os]\/(.+)\.(?:mp4|webm)$/.exec(url);
-      if (m) urls.push(`${m[1]}AAAAC/${m[2]}.gif`);
+      // Discord stores Tenor favorites as MP4.
+      const gif = /\.(mp4|webm)$/.test(url) && tenorAs(url, "gif");
+      if (gif) urls.push(gif);
     }
     urls.push(url);
   };

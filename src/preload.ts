@@ -11,7 +11,7 @@ const call = (name: string) => async (...args: unknown[]) => {
 };
 
 const calls = [
-  "getState", "importText", "connectDiscord", "forgetDiscord", "retryFailed", "addFavorite", "setFavorite",
+  "getState", "importText", "connectDiscord", "forgetDiscord", "retryFailed", "convertSaved", "addFavorite", "setFavorite",
   "removeBackup", "edit", "copy", "showInFolder", "openFolder", "chooseFolder", "search", "setSettings",
   "setPinned", "openKlipySignup", "checkUpdate", "installUpdate", "quit",
 ] satisfies (keyof Api)[];

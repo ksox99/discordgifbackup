@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ImportedGif } from "./discord.ts";
-import { candidates, download, gifSize, MEDIA_TYPES, nameFromLink, safeFileStem } from "./media.ts";
+import { candidates, convertible, download, gifSize, MEDIA_TYPES, nameFromLink, safeFileStem, tenorAs } from "./media.ts";
 import type { Gif, ImportResult, RemoteGif } from "./shared.ts";
 
 const INDEX = "library.json";
@@ -17,7 +17,8 @@ interface Options {
   trash: (file: string) => Promise<void>;
   preferGif: () => boolean;
   onChange: () => void;
-  onError?: (message: string) => void;
+  /** Something worth telling the user that no single request is waiting on. */
+  onMessage?: (message: string) => void;
   retryDelay?: number;
 }
 
@@ -42,6 +43,8 @@ export class Library {
   readonly dir: string;
   private opts: Options;
   private queue = new Set<Gif>();
+  private converting = new Map<Gif, "gif" | "mp4">();
+  private notConverted = 0;
   private active = 0;
   private closed = false;
   private idle: (() => void)[] = [];
@@ -178,6 +181,43 @@ export class Library {
     this.enqueue(failed);
   }
 
+  /** Swap saved Tenor GIFs for the preferred file type. Each original stays until its replacement is saved. */
+  convertSaved(): number {
+    const preferGif = this.opts.preferGif();
+    const todo = newestFirst(this.gifs.filter((g) => convertible(g, preferGif) && !this.converting.has(g)));
+    for (const g of todo) this.converting.set(g, preferGif ? "gif" : "mp4");
+    this.enqueue(todo);
+    return todo.length;
+  }
+
+  private async convertOne(gif: Gif, type: "gif" | "mp4"): Promise<void> {
+    try {
+      const { data, ext } = await download([tenorAs(gif.src, type)!], this.opts.fetch, this.opts.retryDelay);
+      if (this.closed || this.byId.get(gif.id) !== gif || !gif.file) return;
+      if (ext !== type) throw new Error("Wrong type");
+      const old = gif.file;
+      const next = this.freePath(path.posix.dirname(old), path.posix.parse(old).name, ext);
+      this.write(next, data);
+      this.setFile(gif, next);
+      fs.rmSync(path.join(this.dir, old), { force: true });
+    } catch {
+      this.notConverted++;
+    } finally {
+      this.converting.delete(gif);
+      if (!this.converting.size && !this.closed) {
+        const n = this.notConverted;
+        this.notConverted = 0;
+        this.opts.onMessage?.(n ? `${n.toLocaleString()} couldn't be converted, so the originals were kept` : "All converted");
+      }
+    }
+  }
+
+  private write(file: string, data: Buffer): void {
+    const target = path.join(this.dir, file);
+    fs.writeFileSync(`${target}.part`, data);
+    fs.renameSync(`${target}.part`, target);
+  }
+
   /** Pick up files the user added, renamed or deleted in the folder. */
   scan(): void {
     const found = new Map<string, string>(); // lowercase -> real path
@@ -268,6 +308,7 @@ export class Library {
     if (this.byLink.get(gif.link) === gif) this.byLink.delete(gif.link);
     if (gif.file && this.byFile.get(gif.file.toLowerCase()) === gif) this.byFile.delete(gif.file.toLowerCase());
     this.queue.delete(gif);
+    this.converting.delete(gif);
     this.touch(gif);
   }
 
@@ -312,7 +353,8 @@ export class Library {
   private start(gif: Gif): void {
     this.queue.delete(gif);
     this.active++;
-    void this.fetchOne(gif).finally(() => {
+    const type = this.converting.get(gif);
+    void (type ? this.convertOne(gif, type) : this.fetchOne(gif)).finally(() => {
       this.active--;
       this.pump();
       this.touch(gif);
@@ -327,9 +369,7 @@ export class Library {
       );
       if (this.closed || this.byId.get(gif.id) !== gif || gif.file) return;
       const file = this.freePath(gif.backup ? "Backups" : "Favorites", gif.name, ext);
-      const target = path.join(this.dir, file);
-      fs.writeFileSync(`${target}.part`, data);
-      fs.renameSync(`${target}.part`, target);
+      this.write(file, data);
       const size = gifSize(data, ext);
       if (size) [gif.width, gif.height] = size;
       this.setFile(gif, file);
@@ -387,7 +427,7 @@ export class Library {
       fs.writeFileSync(`${file}.tmp`, JSON.stringify({ version: 1, gifs: this.gifs }));
       fs.renameSync(`${file}.tmp`, file);
     } catch (e) {
-      this.opts.onError?.(`Couldn't save the library: ${(e as Error).message}`);
+      this.opts.onMessage?.(`Couldn't save the library: ${(e as Error).message}`);
       if (!this.closed) this.saveTimer = setTimeout(() => this.save(), SAVE_EVERY * 5);
     }
   }

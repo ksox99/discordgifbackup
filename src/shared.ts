@@ -54,6 +54,8 @@ export interface Settings {
   libraryDir: string;
   width: number;
   height: number;
+  /** Where the user put the window. Null: keep it by the tray. */
+  position: { x: number; y: number } | null;
 }
 
 export interface State {
@@ -96,6 +98,8 @@ export interface Api {
   connectDiscord(): Promise<void>;
   forgetDiscord(): Promise<void>;
   retryFailed(): Promise<void>;
+  /** Resolves to how many will be converted. */
+  convertSaved(): Promise<number>;
   addFavorite(gif: RemoteGif): Promise<void>;
   setFavorite(id: string, on: boolean): Promise<void>;
   removeBackup(id: string): Promise<void>;

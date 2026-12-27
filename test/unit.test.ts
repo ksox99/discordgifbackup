@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { decodeFavorites, parseImport } from "../src/discord.ts";
 import { searchKlipy } from "../src/klipy.ts";
 import { Library } from "../src/library.ts";
-import { candidates, download, nameFromLink, safeFileStem, sniff } from "../src/media.ts";
+import { candidates, download, nameFromLink, safeFileStem, sniff, tenorAs } from "../src/media.ts";
 import { Masonry } from "../src/renderer/masonry.ts";
 import { matches } from "../src/shared.ts";
 import { downloadUpdate, findUpdate, isNewer } from "../src/update.ts";
@@ -159,6 +159,38 @@ test("starred GIFs skip the backup queue, and a restart resumes newest first", a
   assert.equal(resumed[0], "https://k/1.gif");
   assert.deepEqual(resumed.slice(1, 4), [49, 48, 47].map((n) => item(n).link));
   assert.equal(resumed.length, 51);
+});
+
+test("converting saved Tenor GIFs both ways", async () => {
+  assert.equal(tenorAs("https://media1.tenor.com/m/x-_1AAAAC/cat.gif", "mp4"), "https://media1.tenor.com/m/x-_1AAAPo/cat.mp4");
+  assert.equal(tenorAs("https://static.klipy.com/a/b.gif", "mp4"), null);
+  const dir = tmp();
+  const mp4 = Buffer.from("....ftypisom-video");
+  let preferGif = true, broken = true;
+  const messages: string[] = [];
+  const lib = new Library(dir, {
+    preferGif: () => preferGif, onChange: () => {}, onMessage: (m) => messages.push(m), retryDelay: 1, trash: async () => {},
+    fetch: async (u) => u.endsWith(".mp4") ? (broken && u.includes("dog") ? new Response("", { status: 404 }) : new Response(mp4)) : new Response(gifBytes()),
+  });
+  const tenor = (n: string, order: number) => ({ ...item(order, `https://tenor.com/view/${n}-gif-${order}`), src: `https://media.tenor.com/${n}AAAPo/${n}.mp4` });
+  lib.importBackups([tenor("cat", 1), tenor("dog", 2), item(3)]);
+  await lib.whenIdle();
+  const files = () => fs.readdirSync(path.join(dir, "Backups")).sort();
+  assert.deepEqual(files(), ["cat 3.gif", "cat.gif", "dog.gif"]);
+  preferGif = false;
+  assert.equal(lib.convertSaved(), 2);
+  await lib.whenIdle();
+  assert.deepEqual(files(), ["cat 3.gif", "cat.mp4", "dog.gif"]); // dog failed: original kept
+  assert.match(messages.pop()!, /^1 couldn't/);
+  assert.ok(lib.gifs.every((g) => g.file && !g.error));
+  broken = false;
+  assert.equal(lib.convertSaved(), 1);
+  await lib.whenIdle();
+  assert.deepEqual(files(), ["cat 3.gif", "cat.mp4", "dog.mp4"]);
+  preferGif = true;
+  assert.equal(lib.convertSaved(), 2);
+  await lib.whenIdle();
+  assert.deepEqual(files(), ["cat 3.gif", "cat.gif", "dog.gif"]);
 });
 
 test("folder edits outside the app are picked up", async () => {
