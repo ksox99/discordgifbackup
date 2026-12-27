@@ -27,6 +27,12 @@ jobs:
       - name: Test the packaged app
         run: ${{ matrix.run }} node test/e2e.mjs
         env: { E2E_APP: "${{ matrix.app }}" }
+      - name: Test the AppImage on Wayland
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq weston xwayland x11-utils fuse libfuse2t64
+          test/wayland.sh release/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: GIF-Backup-${{ runner.os }}

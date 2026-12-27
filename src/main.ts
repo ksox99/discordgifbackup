@@ -16,16 +16,11 @@ const asset = (name: string) => path.join(__dirname, "../assets", name);
 if (process.env.GIFBACKUP_DATA) app.setPath("userData", process.env.GIFBACKUP_DATA);
 
 // Native Wayland windows can't place themselves near the tray or stay on top; XWayland ones can.
-const relaunching =
-  linux && !!process.env.WAYLAND_DISPLAY && !!process.env.DISPLAY && !process.argv.some((a) => a.startsWith("--ozone-platform"));
+if (linux && process.env.DISPLAY && !app.commandLine.hasSwitch("ozone-platform")) {
+  app.commandLine.appendSwitch("ozone-platform", "x11");
+}
 
-if (relaunching) {
-  app.relaunch({
-    execPath: process.env.APPIMAGE ?? process.execPath,
-    args: [...process.argv.slice(1), "--ozone-platform=x11"],
-  });
-  app.exit(0);
-} else if (!app.requestSingleInstanceLock()) {
+if (!app.requestSingleInstanceLock()) {
   app.exit(0);
 } else {
   protocol.registerSchemesAsPrivileged([
