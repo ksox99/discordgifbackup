@@ -33,6 +33,12 @@ Nothing is sent to Discord on your behalf. The login window is Discord's normal 
 
 This isn't an official Discord feature, and Discord could change how favorites load. If you'd rather not log in inside another app, use the paste option.
 
+### Does it talk to Google?
+
+Only to download GIFs that live on Tenor, which Google owns. Each one is downloaded without a login or Google cookies, and after that the app shows your local copy. It has no analytics, and Chromium's own background requests to Google (spelling dictionaries and component updates) are turned off.
+
+The window itself runs on Electron, which is built on Google's open-source Chromium.
+
 ## Where files go
 
 `Pictures/GIF Backup` by default, with a `Backups` folder for GIFs from Discord and a `Favorites` folder for ones you starred in GIF search. You can rename, delete or add files there yourself; the app catches up the next time it opens. `library.json` holds the links, names and tags, so keep it with the files.
