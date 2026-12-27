@@ -2,8 +2,8 @@
 
 A small tray app for Windows and Linux that backs up your Discord favorite GIFs, so you can clear space in Discord without losing any.
 
-- **Backups:** every GIF you've backed up from Discord. Removing a favorite in Discord never removes it here.
-- **Favorites:** GIFs you star inside this app. Separate from Discord's favorites.
+- **Favorites:** everything you've kept in one place: all your backups, plus any GIFs you star in GIF search.
+- **Backups:** only the GIFs backed up from Discord. Removing a favorite in Discord never removes it here.
 - **GIF search:** searches Klipy. Needs a [free key](https://partner.klipy.com), added in Settings.
 
 Click a GIF to copy its link. Drag one to send the file itself. Right-click to rename, tag or remove it. Search matches names, tags, filenames and links.
@@ -35,7 +35,7 @@ This isn't an official Discord feature, and Discord could change how favorites l
 
 ## Where files go
 
-`Pictures/GIF Backup` by default, with `Backups` and `Favorites` folders inside. You can rename, delete or add files there yourself; the app catches up the next time it opens. `library.json` holds the links, names and tags, so keep it with the files.
+`Pictures/GIF Backup` by default, with a `Backups` folder for GIFs from Discord and a `Favorites` folder for ones you starred in GIF search. You can rename, delete or add files there yourself; the app catches up the next time it opens. `library.json` holds the links, names and tags, so keep it with the files.
 
 Tenor GIFs are saved as `.gif`. For thousands of GIFs, turning that off in Settings saves much smaller `.mp4` files instead.
 

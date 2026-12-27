@@ -32,9 +32,10 @@ function currentTiles(): Tile[] {
     return remote.gifs.map((g) => ({ key: g.link, name: g.name, link: g.link, width: g.width, height: g.height, remote: g }));
   }
   const fav = tab === "favorites";
+  // Favorites holds everything you've kept: backups plus starred GIFs.
   const time = (g: Gif) => (fav ? g.favoritedAt ?? g.addedAt : g.addedAt);
   return [...library.values()]
-    .filter((g) => (fav ? g.favorite : g.backup) && matches(g, queries[tab]))
+    .filter((g) => (g.backup || (fav && g.favorite)) && matches(g, queries[tab]))
     .sort((a, b) => time(b) - time(a))
     .map((g) => ({ key: g.id, name: g.name, link: g.link || g.src, width: g.width, height: g.height, gif: g }));
 }
@@ -77,7 +78,7 @@ function paint(): void {
 }
 
 const signature = (t: Tile) =>
-  JSON.stringify([t.name, t.gif?.file, t.gif?.error, t.gif ? t.gif.favorite : isFavorite(t.link), t.link]);
+  JSON.stringify([t.name, t.gif?.file, t.gif?.error, t.gif?.backup, isFavorite(t), t.link]);
 
 function unmount(key: string): void {
   const m = mounted.get(key);
@@ -93,7 +94,7 @@ function unmount(key: string): void {
 }
 
 const favoriteByLink = new Map<string, Gif>();
-const isFavorite = (link: string) => favoriteByLink.has(link);
+const isFavorite = (t: Tile) => (t.gif ? t.gif.favorite || t.gif.backup : favoriteByLink.has(t.link));
 
 function createTile(tile: Tile): HTMLElement {
   const el = document.createElement("div");
@@ -110,7 +111,8 @@ function createTile(tile: Tile): HTMLElement {
     note.textContent = tile.gif.error ? `${tile.name}\n${tile.gif.error}` : "Downloading…";
     el.append(note);
   }
-  const on = tile.gif ? tile.gif.favorite : isFavorite(tile.link);
+  if (tile.gif?.backup) return el; // always in Favorites, so there is nothing to star
+  const on = isFavorite(tile);
   const heart = document.createElement("button");
   heart.className = "heart";
   heart.setAttribute("aria-pressed", String(on));
@@ -203,10 +205,10 @@ function updateStatus(): void {
       empty.append(b);
     }
   }
-  const failed = tab === "backups" ? failedCount : 0;
+  const failed = tiles.filter((t) => t.gif?.error).length;
   const n = tiles.length;
   let status = tab === "search" ? "" : `${n.toLocaleString()} GIF${n === 1 ? "" : "s"}`;
-  if (tab === "backups" && failed) status += `, ${failed.toLocaleString()} failed`;
+  if (failed) status += `, ${failed.toLocaleString()} failed`;
   if (pending) status += `${status ? " · " : ""}${pending.toLocaleString()} left to download`;
   $("#status").textContent = status;
   $("#retry").hidden = !failed;
@@ -221,7 +223,7 @@ function emptyText(): [string, string?, string?] | null {
     return [remote.error || "No GIFs found."];
   }
   if (queries[tab]) return ["Nothing matches that search."];
-  if (tab === "favorites") return ["Star a GIF in Backups or GIF search and it shows up here."];
+  if (tab === "favorites") return ["Your backups and the GIFs you star in GIF search show up here.", "Back up from Discord", "import"];
   return ["No backups yet.", "Back up from Discord", "import"];
 }
 
@@ -258,6 +260,7 @@ function copy(tile: Tile): void {
 
 function toggleFavorite(tile: Tile): void {
   const saved = tile.gif ?? favoriteByLink.get(tile.link);
+  if (saved?.backup) return toast("Already in your backups");
   attempt(saved ? api.setFavorite(saved.id, !saved.favorite) : api.addFavorite(tile.remote!));
 }
 
@@ -265,8 +268,7 @@ function openMenu(tile: Tile, x: number, y: number): void {
   const { gif } = tile;
   const items: [string, () => void][] = [];
   if (tile.link) items.push(["Copy link", () => copy(tile)]);
-  const on = gif ? gif.favorite : isFavorite(tile.link);
-  items.push([on ? "Remove from favorites" : "Add to favorites", () => toggleFavorite(tile)]);
+  if (!gif?.backup) items.push([isFavorite(tile) ? "Remove from favorites" : "Add to favorites", () => toggleFavorite(tile)]);
   if (gif) {
     items.push(["Rename or tag", () => openEdit(gif)]);
     if (gif.file) items.push(["Show in folder", () => attempt(api.showInFolder(gif.id))]);
@@ -432,8 +434,6 @@ for (const [value, label] of Object.entries(THEMES)) $<HTMLSelectElement>("#s-th
 
 // ---------- state ----------
 
-let failedCount = 0;
-
 function apply(s: State): void {
   if (s.gifs) library.clear();
   for (const g of s.gifs ?? s.set ?? []) library.set(g.id, g);
@@ -442,11 +442,9 @@ function apply(s: State): void {
   ({ settings, pending, pinned } = s);
 
   if (s.gifs || s.set?.length || s.removed?.length) {
-    failedCount = 0;
     favoriteByLink.clear();
     for (const g of library.values()) {
-      if (g.error && g.backup) failedCount++;
-      if (g.favorite && g.link) favoriteByLink.set(g.link, g);
+      if ((g.favorite || g.backup) && g.link) favoriteByLink.set(g.link, g);
     }
   }
   document.documentElement.dataset.theme = settings.theme satisfies Theme;

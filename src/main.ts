@@ -33,7 +33,10 @@ if (relaunching) {
   ]);
   // Chromium would otherwise fetch spelling dictionaries and components from Google.
   app.commandLine.appendSwitch("disable-component-update");
-  app.on("session-created", (ses) => ses.setSpellCheckerEnabled(false));
+  app.on("session-created", (ses) => {
+    ses.setSpellCheckerLanguages([]);
+    ses.setSpellCheckerEnabled(false);
+  });
   app.setAppUserModelId("io.github.ksox99.gifbackup");
   void app.whenReady().then(start);
 }

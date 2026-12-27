@@ -117,21 +117,19 @@ async function flow() {
   await page.waitForFunction(() => document.querySelector("#toast").textContent === "Found 7, 0 new");
   console.log("ok  manual paste");
 
-  // Backups: search, copy, favorite.
+  // Backups: search and copy. Favorites includes every backup.
   await page.fill("#query", "cat hap");
   assert.equal(await page.locator(".tile").count(), 1);
   await page.click(".tile");
   await page.waitForFunction(() => document.querySelector("#toast").textContent === "Link copied");
   assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), `${base}/view/happy-cat.gif`);
-  await page.hover(".tile");
-  await page.click(".heart");
-  await page.waitForSelector(".heart[aria-pressed=true]");
+  assert.equal(await page.locator(".heart").count(), 0);
   await page.click("[data-tab=favorites]");
-  assert.equal(await page.locator(".tile").count(), 1);
+  assert.equal(await page.textContent("#status"), "7 GIFs, 1 failed");
   await page.fill("#query", "zzz");
   assert.match(await page.textContent("#empty"), /Nothing matches/);
-  await page.fill("#query", "");
-  console.log("ok  search, copy, favorites");
+  await page.fill("#query", "happy");
+  console.log("ok  search, copy, backups in favorites");
 
   // Rename through the menu renames the file.
   await page.click(".tile", { button: "right" });
@@ -164,7 +162,12 @@ async function flow() {
   await page.hover(".tile[aria-label='result 24']");
   await page.click(".tile[aria-label='result 24'] .heart");
   await page.click("[data-tab=favorites]");
-  await page.waitForFunction(() => document.querySelectorAll(".tile img").length === 2);
+  await page.fill("#query", "");
+  await page.waitForFunction(() => document.querySelector("#status").textContent === "8 GIFs, 1 failed");
+  // The starred result is a favorite but not a backup.
+  await page.click("[data-tab=backups]");
+  await page.fill("#query", "");
+  assert.equal(await page.textContent("#status"), "7 GIFs, 1 failed");
   assert.deepEqual(fs.readdirSync(path.join(libraryDir, "Favorites")), ["result 24.gif"]);
   console.log("ok  Klipy search and favoriting a result");
 
