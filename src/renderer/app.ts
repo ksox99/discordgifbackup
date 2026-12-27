@@ -72,13 +72,14 @@ function paint(): void {
       grid.append(el);
     }
     m.tile = tile;
+    syncStar(m.el, tile);
     m.el.style.cssText = `transform:translate(${box.x}px,${box.y}px);width:${box.w}px;height:${box.h}px`;
   }
   for (const key of mounted.keys()) if (!wanted.has(key)) unmount(key);
 }
 
 const signature = (t: Tile) =>
-  JSON.stringify([t.name, t.gif?.file, t.gif?.error, t.gif?.backup, isFavorite(t), t.link]);
+  JSON.stringify([t.name, t.gif?.file, t.gif?.error, t.link]);
 
 function unmount(key: string): void {
   const m = mounted.get(key);
@@ -111,16 +112,29 @@ function createTile(tile: Tile): HTMLElement {
     note.textContent = tile.gif.error ? `${tile.name}\n${tile.gif.error}` : "Downloading…";
     el.append(note);
   }
-  if (tile.gif?.backup) return el; // always in Favorites, so there is nothing to star
-  const on = isFavorite(tile);
-  const heart = document.createElement("button");
-  heart.className = "heart";
-  heart.setAttribute("aria-pressed", String(on));
-  heart.setAttribute("aria-label", on ? "Remove from favorites" : "Add to favorites");
-  heart.title = heart.getAttribute("aria-label")!;
-  heart.textContent = on ? "★" : "☆";
-  el.append(heart);
   return el;
+}
+
+/** Updates the star in place, so starring doesn't reload the GIF. */
+function syncStar(el: HTMLElement, tile: Tile): void {
+  let heart = el.querySelector<HTMLButtonElement>(".heart");
+  if (tile.gif?.backup) {
+    heart?.remove(); // always in Favorites, so there is nothing to star
+    return;
+  }
+  const on = String(isFavorite(tile));
+  if (heart?.getAttribute("aria-pressed") === on) return;
+  const changed = !!heart;
+  if (!heart) {
+    heart = document.createElement("button");
+    heart.className = "heart";
+    el.append(heart);
+  }
+  heart.setAttribute("aria-pressed", on);
+  heart.title = on === "true" ? "Remove from favorites" : "Add to favorites";
+  heart.setAttribute("aria-label", heart.title);
+  heart.textContent = on === "true" ? "★" : "☆";
+  heart.classList.toggle("pop", changed && on === "true");
 }
 
 function loadMedia(el: HTMLElement, tile: Tile): void {
@@ -261,7 +275,9 @@ function copy(tile: Tile): void {
 function toggleFavorite(tile: Tile): void {
   const saved = tile.gif ?? favoriteByLink.get(tile.link);
   if (saved?.backup) return toast("Already in your backups");
-  attempt(saved ? api.setFavorite(saved.id, !saved.favorite) : api.addFavorite(tile.remote!));
+  const adding = !saved?.favorite;
+  const work = saved ? api.setFavorite(saved.id, adding) : api.addFavorite(tile.remote!);
+  attempt(work.then(() => toast(adding ? "Added to favorites" : "Removed from favorites")));
 }
 
 function openMenu(tile: Tile, x: number, y: number): void {

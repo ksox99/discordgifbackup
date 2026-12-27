@@ -160,7 +160,15 @@ async function flow() {
   await page.evaluate(() => { document.querySelector("#scroller").scrollTop = 0; });
   await page.waitForSelector(".tile[aria-label='result 24']");
   await page.hover(".tile[aria-label='result 24']");
-  await page.click(".tile[aria-label='result 24'] .heart");
+  const star = ".tile[aria-label='result 24'] .heart";
+  for (const [pressed, text] of [["true", "Added to favorites"], ["false", "Removed from favorites"], ["true", "Added to favorites"]]) {
+    await page.click(star);
+    await page.waitForSelector(`${star}[aria-pressed=${pressed}]`);
+    await page.waitForFunction((t) => document.querySelector("#toast").textContent === t, text);
+  }
+  await page.mouse.move(5, 5);
+  await page.waitForFunction((s) => getComputedStyle(document.querySelector(s)).opacity === "1", star);
+  await shot(page, "starred");
   await page.click("[data-tab=favorites]");
   await page.fill("#query", "");
   await page.waitForFunction(() => document.querySelector("#status").textContent === "8 GIFs, 1 failed");

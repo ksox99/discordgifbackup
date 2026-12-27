@@ -44,7 +44,9 @@ main::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
 .note { position: absolute; inset: 0; padding: 8px; display: grid; place-items: center; text-align: center; font-size: 12px; color: var(--muted); white-space: pre-line; overflow: hidden; overflow-wrap: anywhere; }
 .heart { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; font-size: 17px; line-height: 28px; color: #fff; background: rgb(0 0 0 / .6); opacity: 0; }
 .tile:hover .heart, .tile:focus-within .heart, .heart:focus-visible { opacity: 1; }
-.heart[aria-pressed="true"] { color: #fcd34d; }
+.heart[aria-pressed="true"] { color: #fcd34d; opacity: 1; }
+.heart.pop { animation: pop .3s ease-out; }
+@keyframes pop { 40% { transform: scale(1.45); } }
 
 #empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--muted); }
 .primary { background: var(--accent); color: var(--accent-text); font-weight: 600; }
@@ -82,7 +84,7 @@ code, kbd { user-select: text; background: var(--input); padding: 0 4px; border-
   .tools svg { width: 17px; height: 17px; }
 }
 @media (max-width: 350px) { nav button { font-size: 12px !important; padding: 4px 4px; } }
-@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } .heart.pop { animation: none; } }
 
 /* ---------- Windows 98 ---------- */
 [data-theme="win98"] {
