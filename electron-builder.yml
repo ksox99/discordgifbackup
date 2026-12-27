@@ -1,0 +1,24 @@
+appId: io.github.ksox99.gifbackup
+productName: GIF Backup
+artifactName: GIF-Backup-${version}-${os}-${arch}.${ext}
+directories:
+  output: release
+files:
+  - dist/**
+  - assets/*.png
+  - package.json
+electronLanguages: [en-US]
+icon: assets/icon.png
+win:
+  target: [nsis, portable]
+nsis:
+  oneClick: true
+  artifactName: GIF-Backup-${version}-windows-setup.${ext}
+portable:
+  artifactName: GIF-Backup-${version}-windows-portable.${ext}
+linux:
+  target: [AppImage, deb]
+  category: Utility
+  executableName: gif-backup
+  syncDesktopName: true
+  maintainer: ksox99 <ksox99@users.noreply.github.com>

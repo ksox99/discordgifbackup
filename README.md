@@ -1,0 +1,52 @@
+# GIF Backup
+
+A small tray app for Windows and Linux that backs up your Discord favorite GIFs, so you can clear space in Discord without losing any.
+
+- **Backups:** every GIF you've backed up from Discord. Removing a favorite in Discord never removes it here.
+- **Favorites:** GIFs you star inside this app. Separate from Discord's favorites.
+- **GIF search:** searches Klipy. Needs a [free key](https://partner.klipy.com), added in Settings.
+
+Click a GIF to copy its link. Drag one to send the file itself. Right-click to rename, tag or remove it. Search matches names, tags, filenames and links.
+
+## Install
+
+Download the latest build from the **Actions** tab (open the newest run and scroll to *Artifacts*), or from **Releases** once a version is tagged.
+
+- **Windows:** `windows-setup.exe`, or `windows-portable.exe` to run without installing. The builds aren't signed, so SmartScreen may warn you: choose *More info*, then *Run anyway*.
+- **Ubuntu, Debian, Mint:** the `.deb`.
+- **Other Linux:** the `.AppImage`. Mark it executable first.
+
+GNOME hides tray icons unless you have the AppIndicator extension. Without it, launch the app again to bring up its window.
+
+## Backing up from Discord
+
+Click the download icon, then either:
+
+1. **Log in to Discord.** This opens Discord's website in a window. Log in, open the GIF picker and click Favorites. The window closes once the list has loaded.
+2. **Paste it in.** Follow the steps shown in the app to copy the list from your own browser.
+
+Run it again whenever you like; only new GIFs are added.
+
+### What it does with your account
+
+Nothing is sent to Discord on your behalf. The login window is Discord's normal website, and the app reads one response that the page has already loaded: your saved favorites. It doesn't read your token, change your favorites or post messages. It then downloads each GIF from its public link, without your login. Your session stays on your computer until you choose *Log out of Discord* in Settings.
+
+This isn't an official Discord feature, and Discord could change how favorites load. If you'd rather not log in inside another app, use the paste option.
+
+## Where files go
+
+`Pictures/GIF Backup` by default, with `Backups` and `Favorites` folders inside. You can rename, delete or add files there yourself; the app catches up the next time it opens. `library.json` holds the links, names and tags, so keep it with the files.
+
+Tenor GIFs are saved as `.gif`. For thousands of GIFs, turning that off in Settings saves much smaller `.mp4` files instead.
+
+## Development
+
+```bash
+npm install
+npm start          # build and run
+npm test           # unit tests
+npm run e2e        # drive the real app against fake Discord and Klipy servers
+npm run dist       # package for the current system
+```
+
+Push a tag such as `v0.1.0` to publish a release.

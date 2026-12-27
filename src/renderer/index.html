@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="discord">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' gif: https:; media-src gif: https:">
+  <title>GIF Backup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="titlebar"><span>GIF Backup</span><button class="close" data-act="hide" aria-label="Close">✕</button></div>
+
+  <header>
+    <div class="row drag">
+      <nav role="tablist">
+        <button role="tab" data-tab="favorites">Favorites</button>
+        <button role="tab" data-tab="backups">Backups</button>
+        <button role="tab" data-tab="search">GIF search</button>
+      </nav>
+      <div class="tools">
+        <button data-act="import" title="Back up from Discord" aria-label="Back up from Discord"><svg viewBox="0 0 24 24"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>
+        <button data-act="folder" title="Open backup folder" aria-label="Open backup folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+        <button data-act="pin" title="Keep open" aria-label="Keep open" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 3h6l-.8 7 3.3 3.5H6.5L9.8 10zM12 13.5V21"/></svg></button>
+        <button data-act="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+      </div>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <input id="query" type="search" spellcheck="false" autocomplete="off">
+    </label>
+  </header>
+
+  <main id="scroller"><div id="grid"></div><div id="empty" hidden></div></main>
+
+  <footer><span id="status"></span><button id="retry" hidden>Retry failed</button><span id="klipy" hidden>Powered by KLIPY</span></footer>
+
+  <div id="toast" role="status"></div>
+  <div id="menu" role="menu" hidden></div>
+
+  <dialog id="import">
+    <h2>Back up from Discord</h2>
+    <button class="primary" data-act="connect">Log in to Discord</button>
+    <p>This opens Discord's website. Log in, then open the GIF picker and click Favorites. The app saves the list as Discord loads it. It never reads your token or sends anything as you.</p>
+    <details>
+      <summary>Or paste it in without logging in here</summary>
+      <ol>
+        <li>Open Discord in your browser and press <kbd>F12</kbd>, then choose the <b>Network</b> tab.</li>
+        <li>Type <code>settings-proto/2</code> in the filter box.</li>
+        <li>Reload the page, then open Discord's GIF picker.</li>
+        <li>Click the request that appears, open <b>Response</b>, and copy all of it.</li>
+      </ol>
+      <p>Copy only the response. Never share the request's headers, which contain your login.</p>
+      <textarea id="paste" rows="4" spellcheck="false" placeholder="Paste the response here, or a list of GIF links"></textarea>
+      <button data-act="paste">Import</button>
+    </details>
+    <p class="error" id="import-error"></p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <dialog id="settings">
+    <h2>Settings</h2>
+    <label>Theme <select id="s-theme"></select></label>
+    <label>Klipy key <input id="s-key" type="password" autocomplete="off" placeholder="Needed for GIF search"></label>
+    <p>Keys are free. <button class="link" data-act="signup">Get one from Klipy</button></p>
+    <label class="check"><input type="checkbox" id="s-gif"> Save Tenor GIFs as .gif files</label>
+    <p>Turn this off to save them as .mp4, which takes far less space.</p>
+    <label class="check"><input type="checkbox" id="s-close"> Close after copying a link</label>
+    <label class="check"><input type="checkbox" id="s-auto"> Start with my computer</label>
+    <p id="s-folder"></p>
+    <button data-act="choose">Change folder</button>
+    <button data-act="forget">Log out of Discord</button>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <dialog id="edit">
+    <form method="dialog">
+      <h2>Edit GIF</h2>
+      <label>Name <input id="e-name"></label>
+      <label>Tags, separated by commas <input id="e-tags"></label>
+      <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="save" class="primary">Save</button></div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
